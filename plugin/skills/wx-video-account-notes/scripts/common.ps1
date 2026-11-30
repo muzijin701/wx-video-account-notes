@@ -10,7 +10,6 @@ function Get-PlatformId {
 }
 function Get-RuntimeRoot { Get-PlatformId | Out-Null; return Join-Path (Get-SkillRoot) '.runtime\windows-x64' }
 function Get-TargetUvVersion { return '0.11.25' }
-function Get-TargetPythonVersion { return '3.13.14' }
 function Get-UvArchive { return 'uv-x86_64-pc-windows-msvc.zip' }
 function Get-UvUrl { return "https://releases.astral.sh/github/uv/releases/download/$(Get-TargetUvVersion)/$(Get-UvArchive)" }
 function Get-UvSha256 { return '15bfd1423b7eaa7aae949922d4712ebaac2bb44a81af64ab59bbe007090cb0d0' }
@@ -70,14 +69,30 @@ function Ensure-Uv {
     return $uvCommand
 }
 
-function Get-PrivatePython {
-    $root = Join-Path (Get-RuntimeRoot) 'python'
-    $target = Get-TargetPythonVersion
-    $matching = Get-ChildItem -LiteralPath $root -Filter 'python.exe' -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { (Get-CommandVersionText $_.FullName) -like "*$target*" } |
-        Select-Object -First 1
-    if ($matching) { return $matching.FullName }
-    return $null
+function Initialize-PythonEnvironment([string]$UvCommand) {
+    # A missing interpreter is expected; use the probe's exit code to decide whether to install.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $runtimeRoot = Get-RuntimeRoot
+    $privateUvRoot = [System.IO.Path]::GetFullPath((Join-Path $runtimeRoot 'uv')) + '\'
+    $private = $UvCommand.StartsWith($privateUvRoot, [StringComparison]::OrdinalIgnoreCase)
+    $request = 'cpython@3.13'
+    $findArgs = @('python', 'find', '--system', '--no-python-downloads', $request)
+    if ($private) {
+        $env:UV_PYTHON_INSTALL_DIR = Join-Path $runtimeRoot 'python'
+        $findArgs += '--managed-python'
+    }
+    $python = & $UvCommand @findArgs 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Invoke-NativeCommand $UvCommand @('python', 'install', '--no-bin', '--no-registry', $request)
+        $python = & $UvCommand @findArgs
+        if ($LASTEXITCODE -ne 0) { throw 'Could not find a compatible CPython 3.13 interpreter.' }
+    }
+    if ($private -and -not ([string]$python).StartsWith($env:UV_PYTHON_INSTALL_DIR + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Private uv selected a Python interpreter outside the Skill runtime.'
+    }
+    $env:UV_PYTHON = $python
+    $env:UV_PROJECT_ENVIRONMENT = Join-Path $runtimeRoot '.venv'
+    $env:PYTHONPATH = Get-SkillRoot
 }
 
 function Get-VenvPython {

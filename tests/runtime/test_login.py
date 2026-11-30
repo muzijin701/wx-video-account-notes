@@ -8,6 +8,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from runtime import login
@@ -205,6 +206,57 @@ class LoginCommandTests(unittest.TestCase):
         code, output = self.run_command(login.wait, attempt.name, 0)
         self.assertEqual(code, login.EXIT_STILL_WAITING)
         self.assertIn("LOGIN_WAITING", output)
+
+    def test_terminal_display_reuses_the_window_for_the_same_attempt(self) -> None:
+        attempt, _ = self.reserve()
+        self.publish_qr(attempt, 1)
+        lock = FileLock(attempt / "display.lock")
+        self.addCleanup(lock.release)
+
+        def launch(command, _root):
+            self.assertIn("display-worker", command)
+            self.assertEqual(command[-1], attempt.name)
+            self.assertTrue(lock.acquire())
+            return SimpleNamespace(poll=lambda: None)
+
+        with patch.object(login.terminal, "launch", side_effect=launch) as launch_window:
+            for _ in range(2):
+                code, output = self.run_command(login.display_in_terminal, attempt, Path("skill"))
+                self.assertEqual((code, output), (login.EXIT_OK, "LOGIN_QR_TERMINAL_READY\n"))
+        launch_window.assert_called_once()
+        self.assertEqual(login._active_attempt(self.runtime), attempt)
+
+    def test_terminal_display_reports_that_png_fallback_is_needed(self) -> None:
+        attempt, _ = self.reserve()
+        with patch.object(login.terminal, "launch", return_value=None):
+            code, output = self.run_command(login.display_in_terminal, attempt, Path("skill"))
+        self.assertEqual((code, output), (login.EXIT_FAILED, "LOGIN_QR_TERMINAL_UNAVAILABLE\n"))
+
+    def test_terminal_display_refreshes_and_closes_without_consuming_agent_updates(self) -> None:
+        attempt, _ = self.reserve()
+        self.publish_qr(attempt, 1)
+
+        def refresh():
+            self.publish_qr(attempt, 2)
+            (attempt / "qr-2.txt").write_text("█▄\n▀ ", encoding="utf-8")
+
+        updates = iter([refresh, lambda: login._write_result(attempt, "logged_in")])
+        with (patch.object(login.terminal, "enable_ansi", return_value=True),
+              patch.object(login.time, "sleep", side_effect=lambda _: next(updates)())):
+            code, output = self.run_command(login.run_display, attempt)
+        self.assertEqual(code, login.EXIT_OK)
+        self.assertLess(output.index("█▀"), output.index("█▄"))
+        self.assertEqual(login._delivered(attempt), 0)
+        self.assertFalse(login._is_locked(FileLock(attempt / "display.lock")))
+
+    @unittest.skipUnless(os.name == "nt", "Windows process creation flags")
+    def test_background_worker_uses_effective_windowless_flags(self) -> None:
+        attempt, _ = self.reserve()
+        with patch.object(login.terminal, "spawn_windows") as spawn:
+            login._spawn_worker(attempt, Path("skill"))
+        _, flags = spawn.call_args.args
+        self.assertTrue(flags & login.subprocess.CREATE_NO_WINDOW)
+        self.assertFalse(flags & login.subprocess.DETACHED_PROCESS)
 
     def test_second_and_stale_workers_refuse_to_run(self) -> None:
         attempt, launching = self.reserve()

@@ -2,6 +2,8 @@
 
 Status: Accepted
 
+[ADR 0010](0010-share-python-across-skill-installations.md) revises interpreter provisioning and the supported Python versions for the Skill.
+
 ## Decision
 
 Python is the only canonical entry point for runtime business logic. The project supports Windows, macOS, and Linux x64, with runtime assets isolated under `.runtime/<os>-<arch>/`.
@@ -25,4 +27,4 @@ For clients on all three supported platforms and the self-deployed Linux service
 - `.ps1` files no longer contain business logic; they are Windows compatibility entry points.
 - The project must maintain per-platform uv and runtime asset manifests, SHA256 checks, and three-platform CI.
 - The old single-directory Windows `.runtime/` layout is not migrated; the new bootstrap flow recreates the platform-specific layout.
-- The current support scope is Windows/macOS/Linux x64, Python 3.13.14, and CPU-only inference. ARM64 and GPU inference are out of scope.
+- The support scope is Windows/macOS/Linux x64, CPython 3.13 as specified in [ADR 0010](0010-share-python-across-skill-installations.md), and CPU-only inference. The CI fixture uses Python 3.13.14.

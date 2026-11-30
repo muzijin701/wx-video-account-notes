@@ -8,4 +8,4 @@
 
 - 按 [安装指南](https://github.com/muzijin701/wx-video-account-notes) 添加插件或独立 Skill。
 - 在 Agent 中选中 `wx-video-account-notes` 并提供分享链接。执行步骤见 [Skill](skills/wx-video-account-notes/SKILL.md)。
-- 分享链接解析全部在本机完成，首次使用或登录态失效时会在会话中弹出微信扫码登录元宝的二维码。
+- 分享链接解析在本机完成。首次使用或登录态失效时，Agent 会展示元宝登录二维码，用户用微信扫码并在手机上确认。

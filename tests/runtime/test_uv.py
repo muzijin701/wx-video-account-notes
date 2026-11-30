@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,7 +37,7 @@ class UvTests(unittest.TestCase):
     def test_shell_prefers_system_and_reuses_private_for_missing_old_or_broken_system(self):
         scripts = SKILL_ROOT / "scripts"
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             (root / "scripts").mkdir()
             (root / "bin").mkdir()
             shutil.copyfile(scripts / "common.sh", root / "scripts/common.sh")
@@ -76,6 +78,65 @@ class UvTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(Path(result.stdout.strip()).resolve(), expected.resolve())
                 self.assertIn(version, system.read_text())
+
+    def test_python_provisioning_uses_the_selected_uv_storage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            scripts = root / "scripts"
+            scripts.mkdir()
+            fake_uv = root / "fake_uv.py"
+            fake_uv.write_text(
+                "import os, sys\nfrom pathlib import Path\n"
+                "args = sys.argv[1:]\nstorage = Path(os.environ['UV_PYTHON_INSTALL_DIR'])\n"
+                "assert 'cpython@3.13' in args\n"
+                "assert storage == Path(os.environ['EXPECTED_PYTHON_STORAGE'])\n"
+                "installed = storage / 'installed'\n"
+                "if args[:2] == ['python', 'install']:\n"
+                "    assert '--no-bin' in args\n"
+                "    assert os.name != 'nt' or '--no-registry' in args\n"
+                "    storage.mkdir(parents=True, exist_ok=True)\n    installed.touch()\n"
+                "else:\n"
+                "    assert args[:2] == ['python', 'find'] and '--no-python-downloads' in args\n"
+                "    assert ('--managed-python' in args) == (os.environ['PRIVATE_UV'] == '1')\n"
+                "    if not installed.exists() and os.environ['PYTHON_PREINSTALLED'] == '0':\n"
+                "        sys.exit(1)\n"
+                "    print(storage / 'cpython-3.13.14' / 'python')\n",
+                encoding="utf-8",
+            )
+            if os.name == "nt":
+                shutil.copyfile(SKILL_ROOT / "scripts/common.ps1", scripts / "common.ps1")
+                runner = scripts / "prepare.ps1"
+                runner.write_text("param([string]$Uv)\n. (Join-Path $PSScriptRoot 'common.ps1')\n"
+                                  "Initialize-PythonEnvironment $Uv\nWrite-Output $env:UV_PYTHON\n")
+                command = [shutil.which("pwsh") or shutil.which("powershell"), "-NoProfile", "-File", str(runner)]
+                launcher = f'@echo off\n"{sys.executable}" "{fake_uv}" %*\n'
+                uv_name = "uv.cmd"
+            else:
+                shutil.copyfile(SKILL_ROOT / "scripts/common.sh", scripts / "common.sh")
+                runner = scripts / "prepare.sh"
+                runner.write_text('. "$(dirname "$0")/common.sh"\nuv_command=$1\n'
+                                  'initialize_python_environment\nprintf "%s\\n" "$UV_PYTHON"\n')
+                command = ["/bin/sh", str(runner)]
+                launcher = f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(fake_uv))} \"$@\"\n"
+                uv_name = "uv"
+
+            runtime = root / ".runtime" / detect_platform().id
+            for is_private, uv_dir in ((False, root / "bin"), (True, runtime / "uv")):
+                uv_dir.mkdir(parents=True)
+                uv = uv_dir / uv_name
+                uv.write_text(launcher)
+                uv.chmod(0o700)
+                shared = root / "shared"
+                expected = runtime / "python" if is_private else shared
+                for preinstalled in (True, False):
+                    with self.subTest(private=is_private, preinstalled=preinstalled):
+                        env = {**os.environ, "UV_PYTHON_INSTALL_DIR": str(shared),
+                               "EXPECTED_PYTHON_STORAGE": str(expected), "PRIVATE_UV": str(int(is_private)),
+                               "PYTHON_PREINSTALLED": str(int(preinstalled))}
+                        result = subprocess.run([*command, str(uv)], env=env, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(Path(result.stdout.strip()), expected / "cpython-3.13.14/python")
+                        self.assertEqual((expected / "installed").exists(), not preinstalled)
 
 
 if __name__ == "__main__":

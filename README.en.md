@@ -15,8 +15,8 @@ In this example, OCR succeeded while ASR found no speech; the final note flags a
 ## Get started
 
 - **Supported platforms**: Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
-- **Local resolution with WeChat QR login**: Link resolution and media processing run locally, with no server or API key required. When needed, scan the QR code shown in the agent session with WeChat. Retryable failures are retried automatically up to three attempts, and the saved login state is reused afterward.
-- **First run and on-demand browser**: The bootstrap step downloads a private local runtime (Python, FFmpeg, and OCR/ASR models). The first Yuanbao login downloads a private Chromium (~150–200 MB) on demand. Both are reused afterward.
+- **Local resolution with WeChat QR login**: When prompted, scan the QR code shown by the agent and confirm on your phone. The agent retries recoverable failures up to three times and reuses saved login state. Link resolution and media processing run locally.
+- **First run and on-demand browser**: The launcher prefers a compatible uv already on your machine. That uv reuses an installed CPython 3.13 or obtains a shared copy. The fallback uses a private uv and Python. Each Skill installation has its own dependencies, FFmpeg, and recognition models. The first QR login downloads Chromium on demand.
 
 ### 1. Install and update
 

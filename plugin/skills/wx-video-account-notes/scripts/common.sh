@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-skill_root=$(CDPATH= cd -- "$script_dir/.." && pwd)
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+skill_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 case "$(uname -s):$(uname -m)" in
   Darwin:x86_64) platform_id=macos-x64; uv_archive=uv-x86_64-apple-darwin.tar.gz; uv_url=https://releases.astral.sh/github/uv/releases/download/0.11.25/$uv_archive; uv_sha256=65ff85b33212f75d34d7c0f0724aba9a742c74f62559f67dc0d6c543dc2fc52f; uv_binary=uv; python_binary=python3.13; venv_python=.venv/bin/python; ffmpeg_binary=ffmpeg; ffprobe_binary=ffprobe ;;
   Linux:x86_64) platform_id=linux-x64; uv_archive=uv-x86_64-unknown-linux-gnu.tar.gz; uv_url=https://releases.astral.sh/github/uv/releases/download/0.11.25/$uv_archive; uv_sha256=1db18b5e76fa645a7f3865773139bdec8e2d46adbdbb35e7410b34fa8015ccd2; uv_binary=uv; python_binary=python3.13; venv_python=.venv/bin/python; ffmpeg_binary=ffmpeg; ffprobe_binary=ffprobe ;;
@@ -38,7 +38,8 @@ ensure_uv() {
   select_uv
   if [ "$uv_command" != "$uv_dir/$uv_binary" ]; then return; fi
   mkdir -p "$uv_dir" "$cache_dir"
-  if [ -x "$uv_command" ] && "$uv_command" --version 2>/dev/null | grep -E '^uv 0\.11\.25( |$)' >/dev/null; then return; fi
+  if [ -x "$uv_command" ] && version=$("$uv_command" --version 2>/dev/null) &&
+    printf '%s\n' "$version" | grep -E '^uv 0\.11\.25( |$)' >/dev/null; then return; fi
   archive="$cache_dir/$uv_archive"
   temporary="$archive.tmp"
   echo '[wx-video-account-notes] Downloading private uv 0.11.25.' >&2
@@ -50,4 +51,26 @@ ensure_uv() {
   [ -n "$downloaded" ] || { rm -rf "$uv_dir"; echo 'Downloaded uv archive did not contain uv.' >&2; return 1; }
   cp "$downloaded" "$uv_command"
   chmod +x "$uv_command"
+}
+
+initialize_python_environment() {
+  request=cpython@3.13
+  set -- python find --system --no-python-downloads "$request"
+  if [ "$uv_command" = "$uv_dir/$uv_binary" ]; then
+    export UV_PYTHON_INSTALL_DIR="$python_dir"
+    set -- "$@" --managed-python
+  fi
+  if ! python=$("$uv_command" "$@" 2>/dev/null); then
+    "$uv_command" python install --no-bin "$request"
+    python=$("$uv_command" "$@")
+  fi
+  if [ "$uv_command" = "$uv_dir/$uv_binary" ]; then
+    case "$python" in
+      "$python_dir"/*) ;;
+      *) echo 'Private uv selected a Python interpreter outside the Skill runtime.' >&2; return 1 ;;
+    esac
+  fi
+  export UV_PYTHON="$python"
+  export UV_PROJECT_ENVIRONMENT="$venv_dir"
+  export PYTHONPATH="$skill_root"
 }

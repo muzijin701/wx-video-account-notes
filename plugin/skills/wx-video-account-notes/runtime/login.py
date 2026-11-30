@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from urllib.parse import urljoin, urlsplit
 
-from runtime import qr
+from runtime import qr, terminal
 from runtime._lock import FileLock
 from runtime._retry import retry_file_access
 from runtime.browser import MISSING_LIBRARIES, ensure_chromium, use_private_browsers
@@ -44,6 +44,7 @@ SCAN_SECONDS = 180
 QR_WAIT_SECONDS = 60
 POLL_SECONDS = 1.0
 RESULT_RETENTION_SECONDS = 600
+TERMINAL_START_SECONDS = 5
 LOGIN_ID = re.compile(r"[0-9a-f]{32}")
 MAX_LOGIN_ATTEMPTS = 3
 RETRYABLE_LOGIN_FAILURES = frozenset({
@@ -181,7 +182,8 @@ def _discard_attempt(attempt: Path) -> None:
         return
     _cleanup_qr_files(attempt)
     try:
-        for name in ("status.json", "result.json", "delivered", "launch.lock", "worker.lock"):
+        for name in ("status.json", "result.json", "delivered", "launch.lock", "worker.lock",
+                     "display-launch.lock", "display.lock"):
             (attempt / name).unlink(missing_ok=True)
         for temporary in attempt.glob(".tmp-*"):
             temporary.unlink(missing_ok=True)
@@ -389,6 +391,12 @@ def run_worker(runtime_path: Path, attempt: Path, browser_setup: Callable[[Any],
                     for attempt_number in range(1, MAX_LOGIN_ATTEMPTS + 1):
                         context = browser.new_context(locale="zh-CN")
                         try:
+                            if sys.platform == "win32":
+                                # The login uses HTTPS. WebRTC opens mDNS sockets that prompt for inbound access.
+                                context.add_init_script('''
+                                    Object.defineProperty(globalThis, "RTCPeerConnection", {value: undefined});
+                                    Object.defineProperty(globalThis, "webkitRTCPeerConnection", {value: undefined});
+                                ''')
                             if browser_setup:
                                 browser_setup(context)
                             page = context.new_page()
@@ -474,24 +482,23 @@ def _prune_attempts(runtime_path: Path, current: Path) -> None:
             continue
 
 
+def _login_command(command: str, attempt: Path, skill_root: Path) -> list[str]:
+    return [sys.executable, "-X", "utf8", "-m", "runtime.login", command,
+            "--skill-root", str(skill_root), "--login-id", attempt.name]
+
+
 def _spawn_worker(attempt: Path, skill_root: Path) -> None:
-    environment = {**os.environ, "PYTHONPATH": str(skill_root)}
-    command = [sys.executable, "-X", "utf8", "-m", "runtime.login", "worker",
-               "--skill-root", str(skill_root), "--login-id", attempt.name]
+    command = _login_command("worker", attempt, skill_root)
     options: dict[str, Any] = dict(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         cwd=skill_root,
-        env=environment,
+        env={**os.environ, "PYTHONPATH": str(skill_root)},
     )
     if os.name == "nt":
-        flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-                 | getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        try:
-            subprocess.Popen(command, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
-        except OSError:
-            subprocess.Popen(command, creationflags=flags, **options)
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        terminal.spawn_windows(command, flags, **options)
     else:
         subprocess.Popen(command, start_new_session=True, **options)
 
@@ -659,6 +666,75 @@ def wait(runtime_path: Path, login_id: str | None = None, timeout: float = SCAN_
     return _poll_attempt(runtime_path, attempt, timeout)
 
 
+def display_in_terminal(runtime_path: Path, attempt: Path, skill_root: Path) -> int:
+    """Open or reuse a display for the existing login, without starting another worker."""
+    try:
+        with _registry_lock(runtime_path):
+            if not _attempt_running(attempt):
+                return _unavailable()
+        with FileLock(attempt / "display-launch.lock"):
+            display_lock = FileLock(attempt / "display.lock")
+            if _is_locked(display_lock):
+                print("LOGIN_QR_TERMINAL_READY")
+                return EXIT_OK
+            process = terminal.launch(_login_command("display-worker", attempt, skill_root), skill_root)
+            if process is not None:
+                deadline = time.monotonic() + TERMINAL_START_SECONDS
+                while process.poll() is None and time.monotonic() < deadline:
+                    if _is_locked(display_lock):
+                        print("LOGIN_QR_TERMINAL_READY")
+                        return EXIT_OK
+                    time.sleep(0.05)
+                if process.poll() is None:
+                    process.terminate()
+    except BlockingIOError:
+        print("LOGIN_QR_TERMINAL_STARTING")
+        return EXIT_STILL_WAITING
+    except (OSError, ValueError):
+        pass
+    print("LOGIN_QR_TERMINAL_UNAVAILABLE")
+    return EXIT_FAILED
+
+
+def run_display(runtime_path: Path, attempt: Path) -> int:
+    """Draw the latest code until the same login ends."""
+    if not terminal.enable_ansi():
+        return EXIT_OK
+    display_lock = FileLock(attempt / "display.lock")
+    drawn = 0
+    showing = False
+    deadline = time.monotonic() + TERMINAL_START_SECONDS
+    try:
+        while drawn or time.monotonic() < deadline:
+            with _registry_lock(runtime_path):
+                status = read_status(attempt)
+                state = status.get("state")
+                if state in {"logged_in", "failed"} or not _attempt_running(attempt):
+                    return EXIT_OK
+            if state == "qr_ready" and status["qr_seq"] > drawn:
+                sequence = status["qr_seq"]
+                try:
+                    text = retry_file_access(lambda: (attempt / f"qr-{sequence}.txt").read_text(encoding="utf-8"))
+                except FileNotFoundError:
+                    time.sleep(POLL_SECONDS)
+                    continue
+                rows = "\n".join(f"\x1b[30;107m{line}\x1b[0m" for line in text.splitlines())
+                print(f"\x1b[2J\x1b[H请用微信扫码并在手机上确认。\n{rows}", flush=True)
+                if not drawn and not display_lock.acquire():
+                    return EXIT_OK
+                drawn = sequence
+                showing = True
+            elif state == "starting" and showing:
+                print("\x1b[2J\x1b[H正在刷新二维码…", flush=True)
+                showing = False
+            time.sleep(POLL_SECONDS)
+    except (OSError, KeyboardInterrupt):
+        pass
+    finally:
+        display_lock.release()
+    return EXIT_OK
+
+
 def show_status(runtime_path: Path) -> int:
     try:
         with _registry_lock(runtime_path):
@@ -682,7 +758,7 @@ def show_status(runtime_path: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Yuanbao WeChat QR login")
-    parser.add_argument("command", choices=("start", "wait", "status", "foreground", "worker"))
+    parser.add_argument("command", choices=("start", "wait", "status", "foreground", "display", "worker", "display-worker"))
     parser.add_argument("--skill-root", required=True)
     parser.add_argument("--login-id")
     args = parser.parse_args(argv)
@@ -695,8 +771,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "status":
         return show_status(runtime_path)
     if not args.login_id or not LOGIN_ID.fullmatch(args.login_id):
-        parser.error("worker requires a valid --login-id")
-    return run_worker(runtime_path, _attempt_path(runtime_path, args.login_id))
+        parser.error(f"{args.command} requires a valid --login-id")
+    attempt = _attempt_path(runtime_path, args.login_id)
+    if args.command == "display":
+        return display_in_terminal(runtime_path, attempt, skill_root)
+    if args.command == "display-worker":
+        return run_display(runtime_path, attempt)
+    return run_worker(runtime_path, attempt)
 
 
 if __name__ == "__main__":

@@ -9,14 +9,15 @@ These checks use real accounts, downloads and models. Offline tests are document
 
 ## Cases
 
-1. Run the platform bootstrap and verification scripts; confirm private assets are installed and reused on a second run.
-2. Process a valid share link without a login state. Confirm Chromium is obtained on demand, the QR appears in the agent conversation, and WeChat scanning leads to a successful login and resolution.
+1. Run bootstrap and verification with a compatible uv already on PATH and with the Skill's private uv. Check the virtual environment's base interpreter and run bootstrap again to verify reuse. With a legacy private environment and an available shared interpreter, check that bootstrap updates the virtual environment to use the shared interpreter.
+2. Process a valid share link without a login state. Confirm Chromium is obtained on demand, the QR is visible, and scanning with WeChat leads to a successful login and resolution.
 3. Process another valid link with the saved state. Confirm it is reused without starting Chromium or showing a QR.
 4. In an isolated installation, test expired login, QR refresh, timeout, cancellation and additional verification. Confirm failure preserves the previous state and the agent displays a refreshed QR when needed.
 5. Check that network or upstream errors do not erase the saved state or trigger an unnecessary login. Confirm credentials are absent from output, logs, `raw.json` and note materials.
 6. Process video and image posts and check the media, OCR/ASR status, offline archive and final Markdown. Repeat with a custom output directory and a download failure.
 7. Repeat the login and processing flow on each supported platform and agent host; verify the background login survives between tool calls and the displayed QR is scannable. On Linux without browser libraries, verify that the error explains the required system dependencies.
-8. Run login in a terminal with live output using `pwsh -File scripts/login.ps1 foreground` on Windows or `sh scripts/login.sh foreground` on macOS and Linux. Confirm the QR is visible while the command waits and that a successful scan allows the original link to be resolved.
+8. Check PNG in desktop chat and characters in a terminal. For a host with an unknown interface, verify that the local QR window follows a refresh and closes after login. Verify PNG fallback where the remote host cannot open a local window. In every case the agent runs the login commands.
+9. On a clean Windows desktop with default firewall settings, verify the first login produces neither a blank Python window nor a firewall permission prompt. Confirm that the login survives between tool calls and the agent resumes the original link after scanning.
 
 ## Windows and Codex acceptance (2026-11-30)
 

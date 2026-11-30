@@ -37,7 +37,9 @@ def ensure_chromium(runtime_path: Path) -> None:
         return
     path.mkdir(parents=True, exist_ok=True)
     print("[wx-video-account-notes] 首次登录元宝，正在下载私有 Chromium（约 150–200 MB）。", file=sys.stderr, flush=True)
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     result = subprocess.run([sys.executable, "-m", "playwright", "install", "--no-shell", "chromium"],
-                            stdout=sys.stderr, env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(path)})
+                            stdout=sys.stderr, creationflags=flags,
+                            env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(path)})
     if result.returncode != 0 or not chromium_ready(runtime_path):
         raise RuntimeError("Chromium 下载失败，请检查网络后重试。")

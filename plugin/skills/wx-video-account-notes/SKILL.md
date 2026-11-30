@@ -23,17 +23,21 @@ disable-model-invocation: true
 
 解析使用用户本机保存的元宝登录态；缺失或被元宝拒绝时，pipeline 会自动启动微信扫码登录，不要询问用户是否同意协议，也不要读取或输出登录态文件。
 
-1. 输出中的 `LOGIN_QR_READY` 表示二维码已就绪。立即在对话中向用户展示：用 `![微信扫码](<qr_png 绝对路径>)` 嵌入图片（遵循宿主支持的本地图片路径格式），并把 `qr_text:` 下的字符码原样放进代码块，作为无法显示图片时的后备；只告诉用户用微信扫码并在手机上确认，约 3 分钟内有效。不要在会话中解释登录服务、登录态或内部步骤。
+1. 收到 `LOGIN_QR_READY` 后，根据用户看到的界面选择一种展示方式。用宿主提供的界面信息判断，命令是否带 TTY 只描述命令输出。
+   - 桌面聊天：按宿主支持的本地图片格式嵌入 `qr_png`，例如 `![微信扫码](<qr_png 绝对路径>)`。
+   - 终端：原样展示 `qr_text:` 下的字符码，保留所有空格与换行。
+   - 界面不明：Agent 运行 Windows 的 `pwsh -File "scripts/login.ps1" display -LoginId "<标识>"` 或 macOS/Linux 的 `sh scripts/login.sh display --login-id "<标识>"`。收到 `LOGIN_QR_TERMINAL_READY` 时，告诉用户在扫码窗口里扫码。窗口会跟随同一次登录刷新，并在登录结束时关闭。收到 `LOGIN_QR_TERMINAL_STARTING` 时重试一次。窗口不可用时在当前对话尝试嵌入 PNG，仍无法显示就说明当前会话无法展示二维码。若返回 `LOGIN_RESULT_UNAVAILABLE`，用原标识执行等待命令，确认登录是否已结束。
+   - 对用户只说明用微信扫码并在手机上确认。Agent 自己运行所有登录命令。
 2. 记住启动输出中 `LOGIN_ID` 后的登录标识。展示后马上运行等待命令。Windows 用 `pwsh -File "scripts/login.ps1" wait -LoginId "<标识>"`。macOS/Linux 用 `sh scripts/login.sh wait --login-id "<标识>"`。同一次登录的后续等待继续使用这个标识。
    - `LOGIN_OK`：登录成功，重跑第 2 步。
-   - `LOGIN_QR_READY`：二维码已刷新，展示新的二维码，再次运行等待命令。
+   - `LOGIN_QR_READY`：二维码已刷新，按上一步展示新码，再次运行等待命令。已打开的扫码窗口会自动更新。
    - `LOGIN_WAITING`：仍在等待，再次运行等待命令。
    - `LOGIN_FAILED LOGIN_STATE_SAVE_FAILED`：告诉用户扫码已确认，但新登录态保存失败，结束本次处理。
-   - `LOGIN_FAILED LOGIN_RESULT_UNKNOWN`：告诉用户无法确认本次登录结果，由用户决定是否在能实时显示输出的终端重新扫码。用户选择前台登录时，在该终端运行 Windows 的 `pwsh -File "scripts/login.ps1" foreground` 或 macOS/Linux 的 `sh scripts/login.sh foreground`。同一个命令显示二维码并等待扫码。
+   - `LOGIN_FAILED LOGIN_RESULT_UNKNOWN`：告诉用户无法确认本次登录结果。用户决定重新扫码时，由 Agent 运行 `login start` 并使用新的登录标识继续。
    - `LOGIN_RESULT_UNAVAILABLE`：告诉用户该次登录结果已不可用，请用户决定是否重新扫码。
    - `LOGIN_ID_REQUIRED` 或 `LOGIN_ID_INVALID`：检查启动输出中的登录标识，再运行等待命令。
    - 其他 `LOGIN_FAILED <代码>`：后台登录对可重试的失败最多自动尝试三次。失败后用简短的通用说明告知用户任务未完成。用户取消或扫码超时后由用户决定是否重新启动。
-3. 首次登录会先下载约 150–200 MB 的私有 Chromium，需要联网；已有有效登录态时不会下载。Linux 缺系统库时命令只报告缺什么，请把提示转告用户，不要自行提权安装。
+3. 首次登录按需下载私有 Chromium。Linux 缺系统库时，将命令报告的缺失项转告用户。
 
 ## 输出约定
 
@@ -68,6 +72,6 @@ disable-model-invocation: true
 
 ## 实施要求
 
-- 优先使用 skill 目录下当前平台的 `.runtime/<os>-<arch>/` 环境，不依赖系统 PATH。
+- 各 Skill 安装有自己的 `.runtime/<os>-<arch>/.venv`。启动器优先使用 PATH 上兼容的 uv，由它复用或下载共享的 CPython 3.13。使用私有 uv 时，Python 存在当前 Skill 的运行时目录里。
 - 视频号解析在本机完成，不使用任何远程解析服务。元宝登录态和按需下载的 Chromium 都保存在同一私有运行时目录（`login/`、`browsers/`）：更新或卸载插件会一并清除，之后需要重新扫码。
 - 元宝登录态是凭证：不得写入笔记材料、`raw.json`、日志或仓库，不得在对话中输出。

@@ -141,12 +141,13 @@ class LoginBrowserTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def run_worker(self, scan_seconds: float = 30, qr_wait_seconds: float = 30) -> threading.Thread:
+    def run_worker(self, scan_seconds: float = 30, qr_wait_seconds: float = 30, browser_setup=None) -> threading.Thread:
         self.attempt, launching = login._reserve_attempt(self.runtime)
         self.assertIsNotNone(launching)
         self.addCleanup(launching.release)
         thread = threading.Thread(target=lambda: login.run_worker(
-            self.runtime, self.attempt, self.upstream.setup, self.upstream.transport(), scan_seconds, qr_wait_seconds))
+            self.runtime, self.attempt, browser_setup or self.upstream.setup, self.upstream.transport(),
+            scan_seconds, qr_wait_seconds))
         thread.start()
         self.addCleanup(thread.join, 60)
         return thread
@@ -166,8 +167,21 @@ class LoginBrowserTests(unittest.TestCase):
         self.assertEqual(list(self.attempt.glob("qr-*")), [])
 
     def test_scan_saves_a_usable_login_state(self) -> None:
-        thread = self.run_worker()
+        peer_connection_types = []
+
+        def check_login_context(context):
+            self.upstream.setup(context)
+            if os.name == "nt":
+                page = context.new_page()
+                page.goto("data:text/html,<title>Login context probe</title>")
+                peer_connection_types.extend(page.evaluate(
+                    "[typeof globalThis.RTCPeerConnection, typeof globalThis.webkitRTCPeerConnection]"))
+                page.close()
+
+        thread = self.run_worker(browser_setup=check_login_context)
         self.wait_for("qr_ready", qr_seq=1)
+        if os.name == "nt":
+            self.assertEqual(peer_connection_types, ["undefined", "undefined"])
         self.assertTrue((self.attempt / "qr-1.png").is_file())
         self.assertGreater(len((self.attempt / "qr-1.txt").read_text(encoding="utf-8").splitlines()), 10)
         self.upstream.state = "scanned"

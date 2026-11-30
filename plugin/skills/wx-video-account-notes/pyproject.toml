@@ -1,6 +1,6 @@
 [project]
 name = "wx-video-account-notes-runtime"
-version = "0.2.3"
+version = "0.2.4"
 description = "Runtime helpers for the wx-video-account-notes Codex skill."
 requires-python = ">=3.13,<3.14"
 dependencies = [

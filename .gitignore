@@ -9,8 +9,9 @@ __pycache__/
 # temporary test outputs
 tmp_*/
 
-# local promotional assets
+# local promotional assets and bundled plugin artwork
 assets/
+!/plugin/assets/
 
 # private resolver state and installed server programs
 /client.json

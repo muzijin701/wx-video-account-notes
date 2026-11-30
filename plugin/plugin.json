@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "wx-video-account-notes",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "下载微信视频号视频和图文内容，提取 OCR/ASR 笔记材料并生成 Markdown 笔记。 Download WeChat Channels videos and image posts, extract OCR/ASR note materials, and create Markdown notes.",
   "author": {
     "name": "chenjinchi",
@@ -38,7 +38,10 @@
           "使用 $wx-video-account-notes 下载这个视频号链接并输出 OCR 与 ASR 材料：https://weixin.qq.com/sph/...",
           "使用 $wx-video-account-notes 把这个视频号链接整理到指定目录：https://weixin.qq.com/sph/..."
         ],
-        "brandColor": "#2F855A"
+        "brandColor": "#2F855A",
+        "composerIcon": "./assets/logo.png",
+        "logo": "./assets/logo.png",
+        "logoDark": "./assets/logo-dark.png"
       }
     }
   }

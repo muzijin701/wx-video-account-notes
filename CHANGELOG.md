@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
+
+- Add the public Agent Plugin Marketplace and retain the original market as a compatibility entry during migration.
+- Bundle the maintainer's light and dark logo assets, organize client tests under `tests/runtime/`, and archive the final project poster under `docs/images/`.
 
 - Add native CLI plugin installation for Claude Code, Antigravity, Grok Build and GitHub Copilot CLI alongside Codex, sharing `.claude-plugin/marketplace.json` and `plugin/plugin.json`. Recommend `skills` for standalone installation.
 - Use `plugin/` for the Codex package and keep client tests and acceptance materials in the repository's development tree.

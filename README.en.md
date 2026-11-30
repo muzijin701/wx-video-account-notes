@@ -41,6 +41,8 @@ If you use `cc-switch`, add `https://github.com/MuZiJin701/wx-video-account-note
 
 #### Option 2: Native plugin CLI commands
 
+Once the catalog is available in the [public marketplace](https://github.com/muzijin701/agent-plugin-marketplace), follow its instructions to install `wx-video-account-notes@agent-plugin-marketplace`. Verify that the new installation can invoke the Skill before disabling the old installation. The commands below are available during the transition.
+
 | Host | Install command |
 | --- | --- |
 | Codex | `codex plugin marketplace add https://github.com/MuZiJin701/wx-video-account-notes.git`<br>`codex plugin add wx-video-account-notes@wx-video-account-notes-dev` |
@@ -100,7 +102,7 @@ If an individual media file fails to download, everything else and the offline a
 Run the client and server unit test suites from the repository root:
 
 ```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests -t ../../..
 python3 -m unittest discover -s server
 ```
 
@@ -108,6 +110,6 @@ More documentation:
 
 - [Self-hosting guide and troubleshooting (Chinese)](docs/resolver-deployment.md)
 - [Manual smoke test checklist](docs/test-cases.md) · [Skill execution guide (Chinese)](plugin/skills/wx-video-account-notes/SKILL.md)
-- [Repository map (Chinese)](目录说明.md) · [Domain glossary (Chinese)](GLOSSARY.md) · [Architecture decisions](docs/adr/) · [Resolver architecture (Chinese)](docs/research/wx-channels-architecture.md) · [Changelog](CHANGELOG.md)
+- [Repository map (Chinese)](docs/README.md) · [Test layout (Chinese)](tests/README.md) · [Domain glossary (Chinese)](GLOSSARY.md) · [Architecture decisions](docs/adr/) · [Resolver architecture (Chinese)](docs/research/wx-channels-architecture.md) · [Changelog](CHANGELOG.md)
 
 Read [AGENTS.md](AGENTS.md) before contributing, and use GitHub Issues for bug reports or requests. Licensed under [MIT](LICENSE).

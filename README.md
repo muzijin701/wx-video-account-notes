@@ -41,6 +41,8 @@ skills update wx-video-account-notes -g
 
 #### 方式二：使用各 Agent 原生插件命令
 
+[公共插件市场](https://github.com/muzijin701/agent-plugin-marketplace)的目录上线后，可按市场说明安装 `wx-video-account-notes@agent-plugin-marketplace`。迁移时先验证新安装能调用 Skill，再停用旧市场中的同名插件。过渡期间可继续使用下表中的命令。
+
 | 宿主 | 安装命令 |
 | --- | --- |
 | Codex | `codex plugin marketplace add https://github.com/MuZiJin701/wx-video-account-notes.git`<br>`codex plugin add wx-video-account-notes@wx-video-account-notes-dev` |
@@ -100,7 +102,7 @@ https://weixin.qq.com/sph/your_share_id_here
 在仓库目录运行客户端与服务端单元测试：
 
 ```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests -t ../../..
 python3 -m unittest discover -s server
 ```
 
@@ -108,6 +110,6 @@ python3 -m unittest discover -s server
 
 - [自部署指南与故障排查](docs/resolver-deployment.md)
 - [手动验收清单](docs/test-cases.md) · [Skill 执行说明](plugin/skills/wx-video-account-notes/SKILL.md)
-- [仓库目录](目录说明.md) · [领域术语](GLOSSARY.md) · [架构决策](docs/adr/) · [解析原理](docs/research/wx-channels-architecture.md) · [变更日志](CHANGELOG.md)
+- [仓库目录](docs/README.md) · [测试布局](tests/README.md) · [领域术语](GLOSSARY.md) · [架构决策](docs/adr/) · [解析原理](docs/research/wx-channels-architecture.md) · [变更日志](CHANGELOG.md)
 
 贡献代码前请先阅读 [AGENTS.md](AGENTS.md)，问题与建议请提交 GitHub Issues。本项目基于 [MIT 许可证](LICENSE)开源。

@@ -1,6 +1,6 @@
 # ADR 0006: Separate the client plugin from the repository
 
-Status: Accepted (2026-11-18).
+Status: Accepted (2026-11-18). [ADR 0008](0008-centralize-plugin-distribution.md) updates Marketplace ownership while retaining the client package boundary.
 
 The repository contains a single client Skill and the separately deployed resolver. Using the repository root as the plugin root would bundle the resolver and development files. A local Codex 0.170.0 installation test also copied a Git-ignored fixture from the plugin root into the cache. [Codex packaging documentation](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)
 

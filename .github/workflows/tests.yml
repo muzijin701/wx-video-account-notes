@@ -24,7 +24,7 @@ jobs:
           version: 0.11.25
       - run: uv python install 3.13.14
       - run: uv sync --locked --python 3.13.14
-      - run: uv run --locked python -B -m unittest discover -s ../../../tests
+      - run: uv run --locked python -B -m unittest discover -s ../../../tests -t ../../..
       - if: runner.os == 'Linux'
         run: uv run --locked python -B -m unittest discover -s ../../../server -p 'test_*.py'
 

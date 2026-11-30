@@ -1,6 +1,6 @@
 # ADR 0007: Distribute one client Skill across Agent hosts
 
-Status: Accepted (2026-11-18).
+Status: Accepted (2026-11-18). [ADR 0008](0008-centralize-plugin-distribution.md) updates the Marketplace ownership and migration path.
 
 The [client plugin package boundary](0006-client-plugin-package-boundary.md) keeps the separately deployed resolver, repository tests and development documentation outside the installed plugin. Keep a single client Skill and runtime under `plugin/skills/wx-video-account-notes/` for all distribution channels.
 

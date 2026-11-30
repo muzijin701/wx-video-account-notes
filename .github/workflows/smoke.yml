@@ -33,8 +33,20 @@ jobs:
           & "$runtimePath/.venv/Scripts/python.exe" -X utf8 -B -m unittest discover -s ../../../tests -t ../../.. -p test_login_browser.py -v
           if ($LASTEXITCODE -ne 0) { throw 'browser login test failed' }
           pwsh -File scripts/verify_runtime.ps1
-          & "$runtimePath/.venv/Scripts/python.exe" -c "import platform; from runtime.platform import detect_platform; print(detect_platform().id, platform.machine()); detect_platform('FreeBSD', 'x86_64')"
-          if ($LASTEXITCODE -eq 0) { throw 'unsupported-platform detection unexpectedly succeeded' }
+          if ($LASTEXITCODE -ne 0) { throw 'runtime verification failed' }
+          $platformCheck = @'
+          from runtime.platform import detect_platform
+
+          try:
+              detect_platform("FreeBSD", "x86_64")
+          except RuntimeError as error:
+              if not str(error).startswith("Unsupported operating system: freebsd."):
+                  raise
+          else:
+              raise AssertionError("unsupported-platform detection unexpectedly succeeded")
+          '@
+          & "$runtimePath/.venv/Scripts/python.exe" -X utf8 -c $platformCheck
+          if ($LASTEXITCODE -ne 0) { throw 'unsupported-platform check failed' }
       - name: Bootstrap POSIX runtime and Chromium login check
         if: runner.os != 'Windows'
         shell: sh

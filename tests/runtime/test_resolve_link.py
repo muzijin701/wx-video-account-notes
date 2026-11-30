@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import tempfile
+import traceback
 import unittest
 from pathlib import Path
 
 import httpx
 
 from runtime.resolve_link import parse_feed_payload, resolve_share_link
-from runtime.yuanbao import FEED_API, PARSE_API, USER_INFO, LoginRequired, write_state
+from runtime.yuanbao import FEED_API, PARSE_API, USER_INFO, LoginRequired, LoginStateReadError, write_state
 
 LINK = "https://weixin.qq.com/sph/example"
 SIGNED_IN = {"code": 0, "userId": "user-1", "anonUser": {"isAnon": False}}
@@ -118,6 +119,25 @@ class ResolveLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "无法连接元宝") as context:
             resolve_share_link(LINK, self.runtime, transport=httpx.MockTransport(offline))
         self.assertNotIsInstance(context.exception, LoginRequired)
+
+    def test_parse_request_failure_hides_sensitive_transport_details(self) -> None:
+        self.save_login()
+
+        def rejected(request: httpx.Request) -> httpx.Response:
+            if str(request.url) == USER_INFO:
+                return httpx.Response(200, json=SIGNED_IN)
+            raise httpx.LocalProtocolError("synthetic sensitive detail", request=request)
+
+        with self.assertRaisesRegex(RuntimeError, "无法连接元宝") as caught:
+            resolve_share_link(LINK, self.runtime, transport=httpx.MockTransport(rejected))
+        self.assertNotIn("synthetic sensitive detail", "".join(traceback.format_exception(caught.exception)))
+
+    def test_malformed_saved_cookie_stops_before_issuing_requests(self) -> None:
+        write_state(self.runtime, {"cookies": [{"name": "fixture", "value": "value", "domain": ""}]})
+        upstream = Upstream()
+        with self.assertRaises(LoginStateReadError):
+            self.resolve(upstream)
+        self.assertEqual(upstream.requests, [])
 
     def test_rejects_malformed_links_before_any_request(self) -> None:
         self.save_login()

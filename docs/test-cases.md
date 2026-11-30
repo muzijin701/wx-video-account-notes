@@ -16,6 +16,7 @@ These checks use real accounts, downloads and models. Offline tests are document
 5. Check that network or upstream errors do not erase the saved state or trigger an unnecessary login. Confirm credentials are absent from output, logs, `raw.json` and note materials.
 6. Process video and image posts and check the media, OCR/ASR status, offline archive and final Markdown. Repeat with a custom output directory and a download failure.
 7. Repeat the login and processing flow on each supported platform and agent host; verify the background login survives between tool calls and the displayed QR is scannable. On Linux without browser libraries, verify that the error explains the required system dependencies.
+8. Run login in a terminal with live output using `pwsh -File scripts/login.ps1 foreground` on Windows or `sh scripts/login.sh foreground` on macOS and Linux. Confirm the QR is visible while the command waits and that a successful scan allows the original link to be resolved.
 
 ## Windows and Codex acceptance (2026-11-30)
 

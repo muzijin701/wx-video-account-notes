@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -8,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from runtime import login, pipeline
 from runtime.platform import runtime_root
-from runtime.yuanbao import LoginRequired
+from runtime.yuanbao import LoginRequired, state_file
 
 
 class PipelineTests(unittest.TestCase):
@@ -107,6 +109,29 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(code, login.EXIT_LOGIN_REQUIRED)
             start.assert_called_once_with(runtime_root(Path(temp).resolve()), Path(temp).resolve())
             self.assertEqual(list(out_parent.iterdir()), [])
+
+    def test_unreadable_login_state_does_not_start_scan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = state_file(runtime_root(Path(temp).resolve()))
+            path.parent.mkdir(parents=True)
+            original = '{"cookies": []}'
+            path.write_text(original, encoding="utf-8")
+            read_text = Path.read_text
+
+            def deny_state_read(file, *args, **kwargs):
+                if file == path:
+                    raise PermissionError("private detail")
+                return read_text(file, *args, **kwargs)
+
+            args = ["--skill-root", temp, "--share-url", "https://weixin.qq.com/sph/example"]
+            output = io.StringIO()
+            with (patch.object(Path, "read_text", deny_state_read),
+                  patch.object(login, "start") as start, contextlib.redirect_stderr(output)):
+                self.assertEqual(pipeline.main(args), 1)
+            start.assert_not_called()
+            self.assertIn("LOGIN_STATE_READ_FAILED", output.getvalue())
+            self.assertNotIn("private detail", output.getvalue())
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
 
 
 if __name__ == "__main__":

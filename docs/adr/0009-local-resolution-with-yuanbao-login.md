@@ -14,9 +14,25 @@ Keep the state inside the Skill's private runtime directory so the package stays
 
 ### Login flow
 
-Drive a Playwright-managed headless Chromium to Yuanbao's native WeChat login. The flow clicks Yuanbao's agreement and registration confirmations automatically and skips optional phone-binding steps. It shows no extra agreement notice and asks no question: the user's only action is scanning the QR code and confirming on the phone. Additional verification, an unknown page change, cancellation or the three-minute scan timeout end the login and leave any previous state untouched.
+Drive a Playwright-managed headless Chromium to Yuanbao's native WeChat login. The flow clicks Yuanbao's agreement and registration confirmations automatically and skips optional phone-binding steps. It shows no extra agreement notice and asks no question: the user's only action is scanning the QR code and confirming on the phone. As revised on 2026-11-30, retry up to three attempts on a recognized retryable login failure, including additional verification, with a fresh context and a new QR when needed; after exhaustion report a concise failure without exposing internal login details. Cancellation, an unknown page change and the three-minute scan timeout end the login; all failures leave any previous state untouched. Retrying cannot guarantee that an upstream security challenge will clear.
 
-An agent host usually returns a command's output only when the command ends, so a single blocking command cannot show a QR code while waiting for the scan. Login therefore has three steps. Resolution that finds the state invalid starts a background login process, which exits the command with a distinct "login required" status as soon as the QR code exists. The agent presents the QR code in the conversation as an image file path plus a Unicode block rendering that also works in terminal-only hosts; it does not open a desktop image viewer. The agent then runs a wait command that blocks until login succeeds or times out, and reruns resolution on success. Whether the background process survives each host's tool-call cleanup must be tested; if it does not, fall back to one blocking command.
+An agent host usually returns a command's output only when the command ends, so a single blocking command cannot show a QR code while waiting for the scan. Login therefore has three steps. Resolution that finds the state invalid starts a background login process, which exits the command with a distinct "login required" status as soon as the QR code exists. The agent presents the QR code in the conversation as an image file path plus a Unicode block rendering that also works in terminal-only hosts; it does not open a desktop image viewer. The agent then runs a wait command that blocks until login succeeds or times out, and reruns resolution on success. Verify whether the background process survives each host's tool-call cleanup.
+
+### Login progress and completion
+
+On Windows, briefly retry writes to login progress and to newly verified Yuanbao login state when a concurrent reader temporarily prevents the write. Keep the current login attempt, its QR code if available, and its original scan deadline.
+
+If the process cannot replace the progress file at completion, it writes the result to a separate fallback file. The Agent resumes the original link after confirmed success. If the save is known to have failed, preserve the previously saved state and report the save failure. If the save outcome cannot be established, report that the login result could not be confirmed and let the user decide whether to retry.
+
+### Login identifiers and recovery
+
+Starting a login returns its identifier. If a login is already in progress for the Skill, the start command returns the active login's identifier. The wait command requires an identifier and prompts for it when omitted. It follows the identified login through QR refreshes, automatic retries and completion. A later login has its own progress and result.
+
+Remove the QR code when the login ends. Keep the result locally for 10 minutes after completion so the Agent can query that login by its identifier. The result records success or failure and the error category when applicable. If a worker exits without reporting a result, the first command that detects its exit records an unknown result and starts the same retention window. Later queries return the stored result until it expires.
+
+If login state is temporarily inaccessible because of Windows file sharing, briefly retry reading it. A persistent read error or malformed saved state stops resolution, preserves the file and lets the user decide whether to sign in again. Validate cookie fields before sending a request. Report request failures without including library errors that can contain credentials.
+
+If the background process disappears and the result is unknown, the user can choose to start a new login in the foreground. The foreground command displays the QR code and waits for the scan in the same terminal. It requires a terminal with live output.
 
 ### Browser
 

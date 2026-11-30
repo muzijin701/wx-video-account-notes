@@ -1,5 +1,6 @@
 param(
-    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('start', 'wait', 'status')][string]$Command
+    [Parameter(Mandatory = $true, Position = 0)][ValidateSet('start', 'wait', 'status', 'foreground')][string]$Command,
+    [Parameter(Mandatory = $false)][string]$LoginId
 )
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -11,5 +12,8 @@ if (-not $uvCommand -or -not $venvPython) { throw 'Private runtime is not initia
 
 $env:PYTHONPATH = $skillRoot
 $env:UV_PROJECT_ENVIRONMENT = Join-Path $runtimeRoot '.venv'
-& $uvCommand run --locked --project $skillRoot python -X utf8 -m runtime.login $Command --skill-root $skillRoot
+$arguments = @('run', '--locked', '--project', $skillRoot, 'python', '-X', 'utf8',
+    '-m', 'runtime.login', $Command, '--skill-root', $skillRoot)
+if ($LoginId) { $arguments += @('--login-id', $LoginId) }
+& $uvCommand @arguments
 exit $LASTEXITCODE

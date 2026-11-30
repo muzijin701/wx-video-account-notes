@@ -15,7 +15,7 @@
 ## 开始使用
 
 - **支持系统**：Windows x64、macOS Intel x64（macOS 14 及以上）、Linux x64。
-- **本机解析与首次扫码**：链接解析和媒体处理全部在本机完成，无需搭建服务器或配置密钥。首次解析或登录态失效时，会在当前会话里弹出元宝微信登录二维码，用微信扫码即可；之后会自动复用本机保存的元宝登录态，不再弹出二维码，也不启动浏览器。
+- **本机解析与首次扫码**：链接解析和媒体处理全部在本机完成，无需搭建服务器或配置密钥。首次使用或需要重新登录时，在当前会话中用微信扫描二维码即可；可重试的失败最多自动尝试三次，之后会复用本机保存的登录态。
 - **首次运行与按需下载**：首次运行自举脚本会下载项目私有运行环境（Python、FFmpeg 和识别模型）；首次需要扫码登录元宝时，还会按需下载私有 Chromium（约 150–200 MB）。之后都会自动复用。
 
 ### 1. 安装与更新
@@ -97,7 +97,7 @@ https://weixin.qq.com/sph/your_share_id_here
 
 ## 使用须知与限制
 
-- **全部本机处理，无需显卡**：视频号解析、下载视频/图片、OCR 识字、语音转写（CPU 版 `faster-whisper tiny`）和撰写笔记全部在你自己的电脑上完成，不依赖远程服务。
+- **本机处理与联网要求。** Skill 在本机发起解析和下载，解析需要联网访问元宝和微信视频号接口，无需自建解析服务器。OCR、语音转写（CPU 版 `faster-whisper tiny`）和笔记整理在本机完成，无需显卡。
 - **登录态与便携目录**：元宝登录态和私有 Chromium 保存在当前 Skill 的 `.runtime/<os>-<arch>/`（`login/`、`browsers/`）中，保持便携干净；更新或卸载插件时会一并清除，下次需要重新微信扫码。
 - **平台限制**：暂不支持 ARM64（如 Apple Silicon Mac）、GPU 加速或首次无网初始化。Linux 若缺少 Chromium 系统运行库，命令会给出缺失提示，请按 Playwright 指引手动安装后重试（不会自动使用 `sudo`）。
 
@@ -109,7 +109,21 @@ https://weixin.qq.com/sph/your_share_id_here
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 ```
 
-如需一并运行真实 Chromium 登录流程测试，先为开发虚拟环境安装 Chromium（Linux 需加 `--with-deps`）并设置 `WX_REQUIRE_BROWSER_TESTS=1`：
+如需一并运行真实 Chromium 登录流程测试，在仓库根目录设置项目内的浏览器目录。Windows PowerShell 使用下面的命令。
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location).Path '.runtime/client/browsers'
+$env:WX_REQUIRE_BROWSER_TESTS = '1'
+```
+
+macOS 和 Linux 使用下面的命令。
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/client/browsers"
+export WX_REQUIRE_BROWSER_TESTS=1
+```
+
+在同一终端安装 Chromium（Linux 安装时加 `--with-deps`），再重跑上面的测试命令。
 
 ```sh
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -m playwright install --no-shell chromium

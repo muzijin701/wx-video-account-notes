@@ -7,7 +7,7 @@ Status: Accepted
 Use three test layers:
 
 1. Fast unit tests verify Python business rules and platform path contracts.
-2. CI runs the full `unittest` suite in the locked uv/Python 3.13.14 environment without external downloads.
+2. CI prepares the locked uv/Python 3.13.14 environment and installs Chromium before running the full `unittest` suite. Tests use local fixtures and mocked service responses.
 3. Controlled manual smoke tests verify real bootstrap, FFmpeg, model download, and end-to-end processing.
 
 This keeps cross-platform code repeatable without making network access or large model assets an implicit dependency of every commit.
@@ -16,11 +16,17 @@ This keeps cross-platform code repeatable without making network access or large
 
 The unit suite stays offline. A separate Linux CI smoke job installs locked Playwright and its matching Chromium/system dependencies, then checks new headless launch, JavaScript, and persistent browser state without account credentials or external website navigation. The user requested GitHub Actions coverage for the self-deployment browser runtime; real account authentication remains controlled manual acceptance, with no personal credentials uploaded to CI. Large media/model downloads remain outside CI.
 
-QQ password-login exploration was paused on 2026-10-20, then replaced at the user's request by [manual WeChat QR maintenance](0005-manual-wechat-cookie-maintenance.md) on 2026-10-21. The current `server/check_login.py --config ...` checks a fresh WeChat scan and full parsing in a temporary runtime without publishing Cookie. Password/mail entry points are removed; historical evidence remains in the [research record](../research/yuanbao-qq-login.md#探索暂停与分支隔离2026-10-20). Offline tests and credential-free browser smoke do not establish real account login success.
+QQ password-login exploration was paused on 2026-10-20, then replaced at the user's request by [manual WeChat QR maintenance](0005-manual-wechat-cookie-maintenance.md) on 2026-10-21. The former resolver server used `server/check_login.py --config ...` to verify a fresh WeChat scan and full parsing in a temporary runtime without publishing a Cookie. [ADR 0009](0009-local-resolution-with-yuanbao-login.md) retired that workflow. The [research record](../research/yuanbao-qq-login.md#探索暂停与分支隔离2026-10-20) preserves the historical evidence. Real account login still requires manual acceptance.
 
 ### 2026-11-30 login tests
 
 Once [ADR 0009](0009-local-resolution-with-yuanbao-login.md) is implemented, the Yuanbao login flow is tested with a real Chromium against local fixture pages that imitate Yuanbao's login, and resolution with a mocked HTTP transport. CI downloads Chromium for this; no real account is used. A real WeChat scan remains controlled manual acceptance.
+
+Local development and CI install and run the Chromium fixture tests with `PLAYWRIGHT_BROWSERS_PATH` set to the same absolute path to `.runtime/client/browsers` under the repository root. This keeps the test browser inside the repository and lets Playwright find the installed copy when `uv --directory` runs from the Skill directory. The manual runtime smoke workflow points to the platform-specific browser directory inside the Skill and exercises its on-demand Chromium installation.
+
+### Repository and platform checks
+
+The Markdown link test checks tracked Markdown and new Markdown that Git does not ignore. This covers new documentation before staging and excludes ignored temporary drafts. The Windows smoke step succeeds only after confirming that platform detection rejected FreeBSD as unsupported. Other errors from the check fail the step.
 
 ## Canonical vocabulary
 

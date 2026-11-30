@@ -103,10 +103,10 @@ def resolve_share_link(share_url: str, runtime_path: Path, transport=None) -> di
             feed = feed_response.json()
     except httpx.HTTPStatusError as exc:
         raise RuntimeError(f"解析请求失败（HTTP {exc.response.status_code}），请稍后重试。") from None
-    except httpx.RequestError as exc:
-        raise RuntimeError("无法连接元宝或视频号服务，请检查网络后重试。") from exc
-    except ValueError as exc:
-        raise RuntimeError("元宝或视频号返回了无法识别的内容，上游接口可能已变化。") from exc
+    except httpx.RequestError:
+        raise RuntimeError("无法连接元宝或视频号服务，请检查网络后重试。") from None
+    except ValueError:
+        raise RuntimeError("元宝或视频号返回了无法识别的内容，上游接口可能已变化。") from None
     data = feed.get("data") if isinstance(feed, dict) else None
     error = data.get("errMsg") or {} if isinstance(data, dict) else {}
     if (not isinstance(data, dict) or feed.get("errCode", 0) != 0 or not isinstance(error, dict)

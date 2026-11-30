@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
+import traceback
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 
@@ -11,6 +14,7 @@ from runtime._lock import FileLock
 from runtime.yuanbao import (
     PARSE_API,
     USER_INFO,
+    LoginStateReadError,
     check_login,
     cookie_header,
     interpret_identity,
@@ -49,6 +53,13 @@ class CookieHeaderTests(unittest.TestCase):
             with self.subTest(state=state):
                 self.assertEqual(cookie_header(state), "")
 
+    def test_strict_cookie_header_preserves_valid_legacy_fields(self) -> None:
+        state = {"cookies": [
+            {"name": "empty", "value": "", "domain": "YUANBAO.TENCENT.COM"},
+            cookie("quoted", ".tencent.com", value='"value%20encoded"'),
+        ]}
+        self.assertEqual(cookie_header(state, strict=True), 'empty=; quoted="value%20encoded"')
+
 
 class StateFileTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -63,11 +74,43 @@ class StateFileTests(unittest.TestCase):
         self.assertEqual(load_cookie(self.runtime), "b=b-value")
         self.assertEqual([path.name for path in state_file(self.runtime).parent.iterdir()], ["yuanbao-state.json"])
 
-    def test_missing_or_corrupt_state_means_no_login(self) -> None:
+    def test_only_missing_state_means_no_login(self) -> None:
         self.assertEqual(load_cookie(self.runtime), "")
-        state_file(self.runtime).parent.mkdir(parents=True)
-        state_file(self.runtime).write_text("{not json", encoding="utf-8")
-        self.assertEqual(load_cookie(self.runtime), "")
+        path = state_file(self.runtime)
+        path.parent.mkdir(parents=True)
+        for contents in ("{not json", "{}", '{"cookies": [null]}'):
+            with self.subTest(contents=contents):
+                path.write_text(contents, encoding="utf-8")
+                with self.assertRaises(LoginStateReadError):
+                    load_cookie(self.runtime)
+                self.assertEqual(path.read_text(encoding="utf-8"), contents)
+
+    def test_corrupt_cookie_fields_raise_a_safe_read_error(self) -> None:
+        for field, value in (("name", "invalid name"), ("value", "fixture" + chr(0)),
+                             ("domain", ""), ("path", "relative"), ("expires", "later")):
+            with self.subTest(field=field):
+                saved = {**cookie("fixture", "yuanbao.tencent.com"), field: value}
+                write_state(self.runtime, {"cookies": [saved]})
+                with self.assertRaises(LoginStateReadError) as caught:
+                    load_cookie(self.runtime)
+                self.assertNotIn("fixture", str(caught.exception))
+
+    def test_read_retries_temporary_windows_sharing_errors(self) -> None:
+        error = PermissionError("sharing violation")
+        error.winerror = 32
+        write_state(self.runtime, {"cookies": [cookie("a", "yuanbao.tencent.com")]})
+        contents = state_file(self.runtime).read_text(encoding="utf-8")
+        with (patch.object(Path, "read_text", side_effect=[error, contents]) as read,
+              patch("runtime._retry.time.sleep")):
+            self.assertEqual(load_cookie(self.runtime), "a=a-value")
+        self.assertEqual(read.call_count, 2)
+
+    @unittest.skipUnless(os.name == "nt", "Windows replacement sharing rules")
+    def test_state_is_saved_after_a_reader_releases_it(self) -> None:
+        write_state(self.runtime, {"cookies": [cookie("old", "yuanbao.tencent.com")]})
+        with state_file(self.runtime).open(encoding="utf-8") as reader, patch("time.sleep", side_effect=lambda _: reader.close()):
+            write_state(self.runtime, {"cookies": [cookie("new", "yuanbao.tencent.com")]})
+        self.assertEqual(load_cookie(self.runtime), "new=new-value")
 
 
 class IdentityTests(unittest.TestCase):
@@ -101,6 +144,18 @@ class IdentityTests(unittest.TestCase):
         with httpx.Client(transport=httpx.MockTransport(offline)) as client:
             with self.assertRaisesRegex(RuntimeError, "无法连接元宝"):
                 check_login(client, "a=b")
+
+    def test_login_check_hides_request_error_details_from_tracebacks(self) -> None:
+        def rejected(request: httpx.Request) -> httpx.Response:
+            raise httpx.LocalProtocolError("synthetic sensitive detail", request=request)
+
+        with httpx.Client(transport=httpx.MockTransport(rejected)) as client:
+            try:
+                check_login(client, "a=b")
+            except RuntimeError as error:
+                self.assertNotIn("synthetic sensitive detail", "".join(traceback.format_exception(error)))
+            else:
+                self.fail("expected a sanitized login check error")
 
 
 class FileLockTests(unittest.TestCase):

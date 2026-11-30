@@ -15,7 +15,7 @@ In this example, OCR succeeded while ASR found no speech; the final note flags a
 ## Get started
 
 - **Supported platforms**: Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
-- **Local resolution with WeChat QR login**: Link resolution and media processing all run locally on your machine — no server or API key required. On first use or when your Yuanbao login expires, a WeChat QR code is shown directly in the agent session; valid login states are reused via plain HTTP without launching a browser.
+- **Local resolution with WeChat QR login**: Link resolution and media processing run locally, with no server or API key required. When needed, scan the QR code shown in the agent session with WeChat. Retryable failures are retried automatically up to three attempts, and the saved login state is reused afterward.
 - **First run and on-demand browser**: The bootstrap step downloads a private local runtime (Python, FFmpeg, and OCR/ASR models). The first Yuanbao login downloads a private Chromium (~150–200 MB) on demand. Both are reused afterward.
 
 ### 1. Install and update
@@ -97,7 +97,7 @@ If an individual media file fails to download, everything else and the offline a
 
 ## Notes and limitations
 
-- **All local, no GPU required**: Share-link resolution, media downloading, OCR, speech transcription (CPU `faster-whisper tiny`), and Markdown note writing all happen on your computer without any remote server.
+- **Local processing and network access.** The Skill resolves share links and downloads media from your computer. Resolution connects to Yuanbao and WeChat Channels over the internet and requires no self-hosted resolver. OCR, speech transcription (CPU `faster-whisper tiny`), and note writing run locally without a GPU.
 - **Portable runtime state**: The Yuanbao login state and on-demand Chromium live inside the Skill's `.runtime/<os>-<arch>/` (`login/` and `browsers/`). Updating or uninstalling the plugin removes them, after which a new WeChat scan is required.
 - **Unsupported setups**: ARM64 (such as Apple Silicon Macs), GPU acceleration, and offline first-time setup are not supported. On Linux, if Chromium system libraries are missing, the command reports what is missing instead of running `sudo` automatically.
 
@@ -109,7 +109,21 @@ Run the unit test suite from the repository root:
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 ```
 
-To also enforce the real-Chromium login tests, install Playwright's Chromium first (use `--with-deps` on Linux) and set `WX_REQUIRE_BROWSER_TESTS=1`:
+To require the real Chromium login tests, set the browser directory from the repository root. On Windows PowerShell, run the following commands.
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location).Path '.runtime/client/browsers'
+$env:WX_REQUIRE_BROWSER_TESTS = '1'
+```
+
+On macOS and Linux, run the following commands.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/client/browsers"
+export WX_REQUIRE_BROWSER_TESTS=1
+```
+
+Install Chromium in the same terminal (add `--with-deps` on Linux), then rerun the test command above.
 
 ```sh
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -m playwright install --no-shell chromium

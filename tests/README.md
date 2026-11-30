@@ -10,4 +10,4 @@
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 ```
 
-设置 `WX_REQUIRE_BROWSER_TESTS=1` 时，`test_login_browser.py` 会要求本机已安装 Playwright Chromium（否则跳过）。跨平台 CI 入口见 [tests.yml](../.github/workflows/tests.yml)。真实媒体流程见 [手动验收清单](../docs/test-cases.md)。
+Chromium 登录测试默认查找仓库内的 `.runtime/client/browsers`。按 [本地开发说明](../README.md#本地开发) 设置 `PLAYWRIGHT_BROWSERS_PATH`，在同一终端安装 Chromium 并运行测试。设置 `WX_REQUIRE_BROWSER_TESTS=1` 后，缺少 Chromium 会使测试失败。跨平台 CI 入口见 [tests.yml](../.github/workflows/tests.yml)。真实媒体流程见 [手动验收清单](../docs/test-cases.md)。

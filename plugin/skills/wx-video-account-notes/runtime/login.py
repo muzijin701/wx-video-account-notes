@@ -14,12 +14,15 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 from urllib.parse import urljoin, urlsplit
 
 from runtime import qr
 from runtime._lock import FileLock
+from runtime._retry import retry_file_access
 from runtime.browser import MISSING_LIBRARIES, ensure_chromium, use_private_browsers
 from runtime.platform import runtime_root
 from runtime.yuanbao import (
@@ -40,6 +43,13 @@ EXIT_STILL_WAITING = 23
 SCAN_SECONDS = 180
 QR_WAIT_SECONDS = 60
 POLL_SECONDS = 1.0
+RESULT_RETENTION_SECONDS = 600
+LOGIN_ID = re.compile(r"[0-9a-f]{32}")
+MAX_LOGIN_ATTEMPTS = 3
+RETRYABLE_LOGIN_FAILURES = frozenset({
+    "LOGIN_REJECTED", "LOGIN_VERIFICATION_REQUIRED", "LOGIN_PAGE_UNAVAILABLE",
+    "LOGIN_QR_UNAVAILABLE", "LOGIN_STATUS_UNKNOWN", "LOGIN_STATE_UNUSABLE",
+})
 
 MESSAGES = {
     "LOGIN_TIMEOUT": "等待扫码超时，请重新登录。",
@@ -51,10 +61,12 @@ MESSAGES = {
     "LOGIN_PAGE_CHANGED": "元宝登录页面发生变化，无法继续。",
     "LOGIN_STATUS_UNKNOWN": "无法确认元宝登录结果，请稍后重试。",
     "LOGIN_STATE_UNUSABLE": "登录已完成，但保存的登录态未通过校验，请重新登录。",
+    "LOGIN_PROGRESS_WRITE_FAILED": "无法更新本机的登录进度，请检查运行目录后重试。",
+    "LOGIN_STATE_SAVE_FAILED": "扫码已确认，但无法保存新的登录态。此前保存的登录态已保留。",
+    "LOGIN_RESULT_UNKNOWN": "无法确认本次登录是否已保存。你可以选择重新登录。",
     "LOGIN_BROWSER_MISSING_LIBRARIES": MISSING_LIBRARIES,
     "LOGIN_BROWSER_UNAVAILABLE": "无法准备 Chromium 或启动登录进程，请检查网络和运行环境后重试。",
     "LOGIN_FLOW_FAILED": "元宝登录流程失败，请稍后重试。",
-    "LOGIN_WORKER_EXITED": "登录进程意外退出，请重新登录。",
 }
 
 
@@ -66,28 +78,69 @@ class LoginFailure(Exception):
 
 # ---- status file -----------------------------------------------------------------------------
 
-def _status_path(runtime_path: Path) -> Path:
-    return login_dir(runtime_path) / "status.json"
+def _attempt_path(runtime_path: Path, login_id: str) -> Path:
+    return login_dir(runtime_path) / "attempts" / login_id
 
 
-def _delivered_path(runtime_path: Path) -> Path:
-    return login_dir(runtime_path) / "delivered"
-
-
-def _lock(runtime_path: Path) -> FileLock:
-    return FileLock(login_dir(runtime_path) / "login.lock")
-
-
-def _launch_lock(runtime_path: Path) -> FileLock:
-    return FileLock(login_dir(runtime_path) / "launch.lock")
-
-
-def read_status(runtime_path: Path) -> dict[str, Any]:
+def _active_attempt(runtime_path: Path) -> Path | None:
+    path = login_dir(runtime_path) / "active.json"
     try:
-        value = json.loads(_status_path(runtime_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return value if isinstance(value, dict) else {}
+        active = json.loads(retry_file_access(lambda: path.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        return None
+    login_id = active.get("login_id") if isinstance(active, dict) else None
+    if isinstance(login_id, str) and LOGIN_ID.fullmatch(login_id):
+        return _attempt_path(runtime_path, login_id)
+    return None
+
+
+@contextmanager
+def _registry_lock(runtime_path: Path) -> Iterator[None]:
+    lock = FileLock(login_dir(runtime_path) / "registry.lock")
+    deadline = time.monotonic() + 5
+    while not lock.acquire():
+        if time.monotonic() >= deadline:
+            raise OSError("login registry is busy")
+        time.sleep(0.05)
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def _is_locked(lock: FileLock) -> bool:
+    # Probe only under the registry lock, which also guards worker lock acquisition.
+    if not lock.acquire():
+        return True
+    lock.release()
+    return False
+
+
+def _attempt_exists(attempt: Path) -> bool:
+    return not attempt.is_symlink() and not attempt.is_junction() and attempt.is_dir()
+
+
+def _attempt_running(attempt: Path) -> bool:
+    return _attempt_exists(attempt) and (
+        _is_locked(FileLock(attempt / "launch.lock")) or _is_locked(FileLock(attempt / "worker.lock"))
+    )
+
+
+def read_status(attempt: Path) -> dict[str, Any]:
+    unreadable = False
+    for path in (attempt / "result.json", attempt / "status.json"):
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError):
+            unreadable = True
+            continue
+        if isinstance(value, dict) and isinstance(value.get("state"), str):
+            if value["state"] != "qr_ready" or isinstance(value.get("qr_seq"), int):
+                return value
+        unreadable = True
+    return {"state": "unknown"} if unreadable else {}
 
 
 def _write_json(path: Path, value: dict[str, Any]) -> None:
@@ -97,26 +150,49 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             json.dump(value, output, ensure_ascii=False)
-        os.replace(temporary, path)
+        retry_file_access(lambda: os.replace(temporary, path))
     finally:
         temporary.unlink(missing_ok=True)
 
 
-def _cleanup_qr_files(runtime_path: Path) -> None:
-    for old in login_dir(runtime_path).glob("qr-*.png"):
-        old.unlink(missing_ok=True)
-
-
-def _clear_login_files(runtime_path: Path) -> None:
-    directory = login_dir(runtime_path)
-    for name in ("status.json", "delivered"):
-        (directory / name).unlink(missing_ok=True)
-    _cleanup_qr_files(runtime_path)
-
-
-def _delivered(runtime_path: Path) -> int:
+def _write_result(attempt: Path, state: str, code: str | None = None) -> None:
+    result = {"state": state, "finished": time.time()}
+    if code is not None:
+        result["code"] = code
     try:
-        return int(_delivered_path(runtime_path).read_text(encoding="utf-8").strip())
+        _write_json(attempt / "status.json", result)
+    except OSError:
+        # A reader of the last progress update must not prevent reporting the final result.
+        _write_json(attempt / "result.json", result)
+
+
+def _cleanup_qr_files(attempt: Path, keep: set[Path] | None = None) -> None:
+    for path in attempt.glob("qr-*"):
+        if path.suffix in {".png", ".txt"} and (keep is None or path not in keep):
+            try:
+                retry_file_access(lambda: path.unlink(missing_ok=True))
+            except OSError:
+                # The next login command can clear a QR file still held by a viewer.
+                pass
+
+
+def _discard_attempt(attempt: Path) -> None:
+    if not _attempt_exists(attempt):
+        return
+    _cleanup_qr_files(attempt)
+    try:
+        for name in ("status.json", "result.json", "delivered", "launch.lock", "worker.lock"):
+            (attempt / name).unlink(missing_ok=True)
+        for temporary in attempt.glob(".tmp-*"):
+            temporary.unlink(missing_ok=True)
+        attempt.rmdir()
+    except OSError:
+        pass
+
+
+def _delivered(attempt: Path) -> int:
+    try:
+        return int((attempt / "delivered").read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
         return 0
 
@@ -162,35 +238,32 @@ def _signed_in(context, client) -> bool | None:
 
 def _finish(context, runtime_path: Path, client) -> None:
     state = context.storage_state(indexed_db=True)
-    cookie = cookie_header(state)
     try:
+        cookie = cookie_header(state, strict=True)
         usable = bool(cookie) and check_login(client, cookie)
     except RuntimeError:
         usable = False
     if not usable:
         raise LoginFailure("LOGIN_STATE_UNUSABLE")
-    write_state(runtime_path, state)
+    try:
+        write_state(runtime_path, state)
+    except OSError:
+        raise LoginFailure("LOGIN_STATE_SAVE_FAILED") from None
 
 
-def _wait_for_login(context, page, client, runtime_path: Path, status: dict[str, Any],
+def _wait_for_login(context, page, client, runtime_path: Path, attempt: Path, status: dict[str, Any],
                     publish: Callable[[], None], scan_seconds: float, qr_wait_seconds: float) -> None:
     started = time.monotonic()
     scan_deadline: float | None = None
     displayed = ""
     next_check = 0.0
     unclear = 0
-    failure = ""
+    failed_responses = []
 
     def received(response) -> None:
-        nonlocal failure
         target = urlsplit(response.url)
         if target.hostname == "yuanbao.tencent.com" and target.path == "/api/joint/login" and response.status >= 400:
-            failure = "LOGIN_REJECTED"
-            try:
-                if response.json().get("safeVerifyTypes"):
-                    failure = "LOGIN_VERIFICATION_REQUIRED"
-            except Exception:
-                pass
+            failed_responses.append(response)
 
     page.on("response", received)
     try:
@@ -202,7 +275,13 @@ def _wait_for_login(context, page, client, runtime_path: Path, status: dict[str,
                 raise LoginFailure("LOGIN_TIMEOUT")
             if page.is_closed():
                 raise LoginFailure("LOGIN_CANCELLED")
-            if failure:
+            if failed_responses:
+                response = failed_responses.pop(0)
+                try:
+                    data = response.json()
+                    failure = "LOGIN_VERIFICATION_REQUIRED" if isinstance(data, dict) and data.get("safeVerifyTypes") else "LOGIN_REJECTED"
+                except Exception:
+                    failure = "LOGIN_REJECTED"
                 raise LoginFailure(failure)
             if now >= next_check:
                 signed_in = _signed_in(context, client)
@@ -240,16 +319,16 @@ def _wait_for_login(context, page, client, runtime_path: Path, status: dict[str,
                         except RuntimeError:
                             raise LoginFailure("LOGIN_PAGE_CHANGED") from None
                         sequence = int(status.get("qr_seq", 0)) + 1
-                        png = login_dir(runtime_path) / f"qr-{sequence}.png"
+                        png = attempt / f"qr-{sequence}.png"
+                        qr_text = png.with_suffix(".txt")
                         qr.render_png(grid, png)
-                        for old in login_dir(runtime_path).glob("qr-*.png"):
-                            if old != png:
-                                old.unlink(missing_ok=True)
-                        status.update(state="qr_ready", qr_seq=sequence, qr_png=str(png), qr_text=qr.render_text(grid))
-                        publish()
-                        displayed = source
+                        qr_text.write_text(qr.render_text(grid), encoding="utf-8")
+                        status.update(state="qr_ready", qr_seq=sequence)
                         if scan_deadline is None:
                             scan_deadline = time.monotonic() + scan_seconds
+                        _cleanup_qr_files(attempt, keep={png, qr_text})
+                        publish()
+                        displayed = source
                 expired = frame.get_by_text(re.compile(r"二维码已(?:过期|失效)|二维码过期"))
                 if any(item.is_visible() for item in expired.all()):
                     refresh = frame.locator(".js_refresh_qrcode:visible, .js_web_qrcode_reload:visible").first
@@ -268,20 +347,36 @@ def _wait_for_login(context, page, client, runtime_path: Path, status: dict[str,
         page.remove_listener("response", received)
 
 
-def run_worker(runtime_path: Path, browser_setup: Callable[[Any], None] | None = None, transport=None,
-               scan_seconds: float = SCAN_SECONDS, qr_wait_seconds: float = QR_WAIT_SECONDS) -> int:
-    lock = _lock(runtime_path)
-    if not lock.acquire():
+def run_worker(runtime_path: Path, attempt: Path, browser_setup: Callable[[Any], None] | None = None,
+               transport=None, scan_seconds: float = SCAN_SECONDS, qr_wait_seconds: float = QR_WAIT_SECONDS,
+               on_qr: Callable[[int], object] | None = None) -> int:
+    lock = FileLock(attempt / "worker.lock")
+    try:
+        with _registry_lock(runtime_path):
+            if _active_attempt(runtime_path) != attempt or not _attempt_exists(attempt):
+                return EXIT_FAILED
+            if read_status(attempt).get("state") in {"logged_in", "failed"}:
+                return EXIT_FAILED
+            if not _is_locked(FileLock(attempt / "launch.lock")):
+                return EXIT_FAILED
+            if not lock.acquire():
+                return EXIT_FAILED
+    except (OSError, ValueError):
         return EXIT_FAILED
     status: dict[str, Any] = {"state": "starting", "qr_seq": 0, "pid": os.getpid()}
 
     def publish() -> None:
         status["updated"] = time.time()
-        _write_json(_status_path(runtime_path), status)
+        try:
+            _write_json(attempt / "status.json", status)
+        except OSError:
+            raise LoginFailure("LOGIN_PROGRESS_WRITE_FAILED") from None
+        if status["state"] == "qr_ready" and on_qr is not None:
+            on_qr(status["qr_seq"])
 
     try:
-        publish()
         try:
+            publish()
             use_private_browsers(runtime_path)
             import httpx
             from playwright.sync_api import Error, sync_playwright
@@ -291,60 +386,98 @@ def run_worker(runtime_path: Path, browser_setup: Callable[[Any], None] | None =
                 browser = playwright.chromium.launch(channel="chromium", headless=True,
                                                      ignore_default_args=["--enable-logging"])
                 try:
-                    context = browser.new_context(locale="zh-CN")
-                    if browser_setup:
-                        browser_setup(context)
-                    page = context.new_page()
-                    page.set_default_timeout(5000)
-                    page.goto(YUANBAO, wait_until="domcontentloaded", timeout=45_000)
-                    _open_wechat_login(page, (Error,))
-                    _wait_for_login(context, page, client, runtime_path, status, publish,
-                                    scan_seconds, qr_wait_seconds)
+                    for attempt_number in range(1, MAX_LOGIN_ATTEMPTS + 1):
+                        context = browser.new_context(locale="zh-CN")
+                        try:
+                            if browser_setup:
+                                browser_setup(context)
+                            page = context.new_page()
+                            page.set_default_timeout(5000)
+                            page.goto(YUANBAO, wait_until="domcontentloaded", timeout=45_000)
+                            _open_wechat_login(page, (Error,))
+                            _wait_for_login(context, page, client, runtime_path, attempt, status, publish,
+                                            scan_seconds, qr_wait_seconds)
+                            status.update(state="logged_in")
+                            break
+                        except LoginFailure as failure:
+                            if failure.code not in RETRYABLE_LOGIN_FAILURES or attempt_number == MAX_LOGIN_ATTEMPTS:
+                                raise
+                            status.update(state="starting")
+                            publish()
+                            _cleanup_qr_files(attempt)
+                            time.sleep(1)
+                        finally:
+                            context.close()
                 finally:
                     browser.close()
-                    _cleanup_qr_files(runtime_path)
-            status.update(state="logged_in")
         except LoginFailure as failure:
             status.update(state="failed", code=failure.code)
+        except KeyboardInterrupt:
+            if status["state"] != "logged_in":
+                status.update(state="failed", code="LOGIN_CANCELLED")
         except Exception as error:
-            text = str(error)
-            missing = "shared libraries" in text or "missing dependencies" in text
-            status.update(state="failed", code="LOGIN_BROWSER_MISSING_LIBRARIES" if missing else "LOGIN_FLOW_FAILED")
-        if status["state"] == "failed":
-            status["message"] = MESSAGES.get(status["code"], MESSAGES["LOGIN_FLOW_FAILED"])
-        if status["state"] != "qr_ready":
-            status.pop("qr_text", None)
-            status.pop("qr_png", None)
-        publish()
+            if status["state"] != "logged_in":
+                text = str(error)
+                missing = "shared libraries" in text or "missing dependencies" in text
+                status.update(state="failed", code="LOGIN_BROWSER_MISSING_LIBRARIES" if missing else "LOGIN_FLOW_FAILED")
+        _cleanup_qr_files(attempt)
+        try:
+            _write_result(attempt, status["state"], status.get("code"))
+        except OSError:
+            return EXIT_FAILED
         return EXIT_OK if status["state"] == "logged_in" else EXIT_FAILED
     finally:
-        _cleanup_qr_files(runtime_path)
-        lock.release()
+        try:
+            _cleanup_qr_files(attempt)
+        finally:
+            lock.release()
 
 
 # ---- commands --------------------------------------------------------------------------------
 
-def _worker_running(runtime_path: Path) -> bool:
-    lock = _lock(runtime_path)
-    if lock.acquire():
-        lock.release()
-        return False
-    return True
+def _reserve_attempt(runtime_path: Path) -> tuple[Path, FileLock | None]:
+    with _registry_lock(runtime_path):
+        active = _active_attempt(runtime_path)
+        if active is not None and _attempt_exists(active):
+            if read_status(active).get("state") not in {"logged_in", "failed"} and _attempt_running(active):
+                return active, None
+
+        attempt = _attempt_path(runtime_path, uuid.uuid4().hex)
+        attempt.mkdir(mode=0o700, parents=True)
+        launch_lock = FileLock(attempt / "launch.lock")
+        if not launch_lock.acquire():
+            raise OSError("unable to reserve the login")
+        try:
+            _write_json(attempt / "status.json", {"state": "starting", "updated": time.time()})
+            _write_json(login_dir(runtime_path) / "active.json", {"login_id": attempt.name})
+        except OSError:
+            launch_lock.release()
+            raise
+        return attempt, launch_lock
 
 
-def _launch_running(runtime_path: Path) -> bool:
-    lock = _launch_lock(runtime_path)
-    if lock.acquire():
-        lock.release()
-        return False
-    return True
+def _prune_attempts(runtime_path: Path, current: Path) -> None:
+    cutoff = time.time() - RESULT_RETENTION_SECONDS
+    for attempt in current.parent.iterdir():
+        if attempt == current or not LOGIN_ID.fullmatch(attempt.name) or not _attempt_exists(attempt):
+            continue
+        try:
+            with _registry_lock(runtime_path):
+                status = read_status(attempt)
+                last_update = status.get("finished", status.get("updated", attempt.stat().st_mtime))
+                if not _attempt_running(attempt):
+                    if last_update <= cutoff:
+                        _discard_attempt(attempt)
+                    else:
+                        _cleanup_qr_files(attempt)
+        except (OSError, TypeError):
+            continue
 
 
-def _spawn_worker(runtime_path: Path, skill_root: Path) -> None:
-    directory = login_dir(runtime_path)
-    directory.mkdir(parents=True, exist_ok=True)
+def _spawn_worker(attempt: Path, skill_root: Path) -> None:
     environment = {**os.environ, "PYTHONPATH": str(skill_root)}
-    command = [sys.executable, "-X", "utf8", "-m", "runtime.login", "worker", "--skill-root", str(skill_root)]
+    command = [sys.executable, "-X", "utf8", "-m", "runtime.login", "worker",
+               "--skill-root", str(skill_root), "--login-id", attempt.name]
     options: dict[str, Any] = dict(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -363,15 +496,23 @@ def _spawn_worker(runtime_path: Path, skill_root: Path) -> None:
         subprocess.Popen(command, start_new_session=True, **options)
 
 
-def _show_qr(runtime_path: Path, status: dict[str, Any]) -> None:
-    sequence = int(status.get("qr_seq", 0))
-    _delivered_path(runtime_path).write_text(str(sequence), encoding="utf-8")
+def _show_qr(attempt: Path, sequence: int, *, foreground: bool = False) -> bool:
+    png = attempt / f"qr-{sequence}.png"
+    try:
+        text = retry_file_access(lambda: png.with_suffix(".txt").read_text(encoding="utf-8"))
+        if not png.is_file():
+            return False
+        (attempt / "delivered").write_text(str(sequence), encoding="utf-8")
+    except OSError:
+        return False
     print("LOGIN_QR_READY")
-    print("请把下面的二维码展示给用户，让用户用微信扫码并在手机上确认；二维码约 3 分钟内有效。")
-    print(f"qr_png: {status.get('qr_png', '')}")
+    print("请用微信扫码并在手机上确认。二维码约 3 分钟内有效。")
+    print(f"qr_png: {png}")
     print("qr_text:")
-    print(status.get("qr_text", ""))
-    print("用户扫码后运行登录等待命令（login wait）。")
+    print(text, flush=True)
+    if not foreground:
+        print("使用本次登录标识运行登录等待命令（login wait）。")
+    return True
 
 
 def _print_failure(status: dict[str, Any]) -> None:
@@ -380,130 +521,182 @@ def _print_failure(status: dict[str, Any]) -> None:
     print(MESSAGES.get(code, MESSAGES["LOGIN_FLOW_FAILED"]))
 
 
-def _handle_worker_exit(runtime_path: Path) -> int:
-    status = read_status(runtime_path)
+def _report_result(attempt: Path, status: dict[str, Any]) -> int | None:
     state = status.get("state")
+    finished = status.get("finished")
+    if state not in {"logged_in", "failed"} or not isinstance(finished, (int, float)):
+        return None
+    if time.time() - finished >= RESULT_RETENTION_SECONDS:
+        _discard_attempt(attempt)
+        return _unavailable()
+    _cleanup_qr_files(attempt)
     if state == "logged_in":
         print("LOGIN_OK")
         return EXIT_OK
-    if state == "failed":
-        _print_failure(status)
-        return EXIT_FAILED
-    _print_failure({"code": "LOGIN_WORKER_EXITED"})
+    _print_failure(status)
     return EXIT_FAILED
 
 
-def start(runtime_path: Path, skill_root: Path | None = None, wait_seconds: float = QR_WAIT_SECONDS + 30,
-          spawn: Callable[[Path, Path], None] = _spawn_worker) -> int:
-    """Begin a login and return once a QR code is ready (or the login ended)."""
-    skill_root = skill_root or runtime_path.parents[1]
-    launch_lock = _launch_lock(runtime_path)
-    if not launch_lock.acquire():
-        print("LOGIN_IN_PROGRESS")
-        print("已有登录正在准备，请稍候再运行登录等待命令（login wait）。")
-        return EXIT_STILL_WAITING
-    try:
-        return _start_locked(runtime_path, skill_root, wait_seconds, spawn)
-    finally:
-        launch_lock.release()
+def _unavailable() -> int:
+    print("LOGIN_RESULT_UNAVAILABLE")
+    print("该登录标识的结果已过期或不可用。")
+    return EXIT_NO_LOGIN
 
 
-def _start_locked(runtime_path: Path, skill_root: Path, wait_seconds: float,
-                  spawn: Callable[[Path, Path], None]) -> int:
-    if _worker_running(runtime_path):
-        status = read_status(runtime_path)
-        if status.get("state") == "qr_ready":
-            _show_qr(runtime_path, status)
-            return EXIT_LOGIN_REQUIRED
-        print("LOGIN_IN_PROGRESS")
-        print("已有登录正在进行，请稍候再运行登录等待命令（login wait）。")
-        return EXIT_STILL_WAITING
-    _clear_login_files(runtime_path)
-    _write_json(_status_path(runtime_path), {"state": "starting"})
+def _handle_worker_exit(attempt: Path) -> int:
+    if not _attempt_exists(attempt):
+        return _unavailable()
+    result = _report_result(attempt, read_status(attempt))
+    if result is not None:
+        return result
+    _cleanup_qr_files(attempt)
+    code = "LOGIN_RESULT_UNKNOWN"
     try:
-        ensure_chromium(runtime_path)
-        spawn(runtime_path, skill_root)
-    except (RuntimeError, OSError):
-        _write_json(_status_path(runtime_path), {"state": "failed", "code": "LOGIN_BROWSER_UNAVAILABLE"})
-        _print_failure({"code": "LOGIN_BROWSER_UNAVAILABLE"})
-        return EXIT_FAILED
-    deadline = time.monotonic() + wait_seconds
-    while time.monotonic() < deadline:
-        status = read_status(runtime_path)
-        state = status.get("state")
-        if state == "qr_ready":
-            _show_qr(runtime_path, status)
-            return EXIT_LOGIN_REQUIRED
-        if state == "logged_in":
-            print("LOGIN_OK")
-            return EXIT_OK
-        if state == "failed":
-            _print_failure(status)
-            return EXIT_FAILED
-        if state and not _worker_running(runtime_path) and (state != "starting" or status.get("pid")):
-            return _handle_worker_exit(runtime_path)
-        time.sleep(POLL_SECONDS)
-    _print_failure({"code": "LOGIN_QR_UNAVAILABLE"})
+        _write_result(attempt, "failed", code)
+    except OSError:
+        pass
+    _print_failure({"code": code})
     return EXIT_FAILED
 
 
-def wait(runtime_path: Path, timeout: float = SCAN_SECONDS + 30) -> int:
-    """Block until the user has scanned the QR code, the QR code changes, or the login ends."""
+def _poll_attempt(runtime_path: Path, attempt: Path, timeout: float, *, starting: bool = False) -> int:
     deadline = time.monotonic() + timeout
     while True:
-        status = read_status(runtime_path)
-        state = status.get("state")
-        if _launch_running(runtime_path) and not _worker_running(runtime_path):
-            if time.monotonic() >= deadline:
-                print("LOGIN_WAITING")
-                print("仍在准备登录，请再次运行登录等待命令（login wait）。")
-                return EXIT_STILL_WAITING
-            time.sleep(POLL_SECONDS)
-            continue
-        if not state:
-            print("LOGIN_NOT_STARTED")
-            print("没有正在进行的登录，请先运行登录启动命令（login start）。")
-            return EXIT_NO_LOGIN
-        if state == "logged_in":
-            print("LOGIN_OK")
-            return EXIT_OK
-        if state == "failed":
-            _print_failure(status)
+        try:
+            with _registry_lock(runtime_path):
+                status = read_status(attempt)
+                result = _report_result(attempt, status)
+                if result is not None:
+                    return result
+                expired = time.monotonic() >= deadline
+                if starting:
+                    running = _is_locked(FileLock(attempt / "worker.lock")) or (not expired and not status.get("pid"))
+                else:
+                    running = _attempt_running(attempt)
+                if not running:
+                    return _handle_worker_exit(attempt)
+        except OSError:
+            _print_failure({"code": "LOGIN_PROGRESS_WRITE_FAILED"})
             return EXIT_FAILED
-        if not _worker_running(runtime_path):
-            return _handle_worker_exit(runtime_path)
-        if state == "qr_ready" and int(status.get("qr_seq", 0)) > _delivered(runtime_path):
-            _show_qr(runtime_path, status)
-            return EXIT_NEW_QR
-        if time.monotonic() >= deadline:
-            print("LOGIN_WAITING")
-            print("仍在等待扫码，请再次运行登录等待命令（login wait）。")
+        if status.get("state") == "qr_ready":
+            sequence = status["qr_seq"]
+            if (starting or sequence > _delivered(attempt)) and _show_qr(attempt, sequence):
+                return EXIT_LOGIN_REQUIRED if starting else EXIT_NEW_QR
+        if expired:
+            print("LOGIN_IN_PROGRESS" if starting else "LOGIN_WAITING")
+            print("请使用本次登录标识运行登录等待命令（login wait）。")
             return EXIT_STILL_WAITING
         time.sleep(POLL_SECONDS)
 
 
+def start(runtime_path: Path, skill_root: Path | None = None, wait_seconds: float = QR_WAIT_SECONDS + 30,
+          spawn: Callable[[Path, Path], None] = _spawn_worker, *, foreground: bool = False) -> int:
+    """Reserve one login and start its Chromium worker."""
+    if foreground and not sys.stdout.isatty():
+        print("LOGIN_TERMINAL_REQUIRED")
+        print("请在可以实时显示输出的终端中运行前台登录。")
+        return EXIT_FAILED
+    try:
+        attempt, launch_lock = _reserve_attempt(runtime_path)
+    except (OSError, ValueError):
+        _print_failure({"code": "LOGIN_PROGRESS_WRITE_FAILED"})
+        return EXIT_FAILED
+    print(f"LOGIN_ID {attempt.name}", flush=True)
+    if launch_lock is None:
+        try:
+            with _registry_lock(runtime_path):
+                status = read_status(attempt)
+                result = _report_result(attempt, status)
+                if result is not None:
+                    return result
+        except OSError:
+            _print_failure({"code": "LOGIN_PROGRESS_WRITE_FAILED"})
+            return EXIT_FAILED
+        if not foreground and status.get("state") == "qr_ready" and _show_qr(attempt, status["qr_seq"]):
+            return EXIT_LOGIN_REQUIRED
+        print("LOGIN_IN_PROGRESS")
+        print("已有登录正在进行，请使用该标识等待结果。")
+        return EXIT_STILL_WAITING
+    try:
+        try:
+            _prune_attempts(runtime_path, attempt)
+            ensure_chromium(runtime_path)
+            if not foreground:
+                spawn(attempt, skill_root or runtime_path.parents[1])
+        except (RuntimeError, OSError):
+            code = "LOGIN_BROWSER_UNAVAILABLE"
+            try:
+                _write_result(attempt, "failed", code)
+            except OSError:
+                pass
+            _print_failure({"code": code})
+            return EXIT_FAILED
+        if foreground:
+            run_worker(runtime_path, attempt, on_qr=lambda sequence: _show_qr(attempt, sequence, foreground=True))
+            with _registry_lock(runtime_path):
+                return _handle_worker_exit(attempt)
+        return _poll_attempt(runtime_path, attempt, wait_seconds, starting=True)
+    except OSError:
+        _print_failure({"code": "LOGIN_PROGRESS_WRITE_FAILED"})
+        return EXIT_FAILED
+    finally:
+        launch_lock.release()
+
+
+def wait(runtime_path: Path, login_id: str | None = None, timeout: float = SCAN_SECONDS + 30) -> int:
+    """Wait for an update from the requested login only."""
+    if not login_id:
+        print("LOGIN_ID_REQUIRED")
+        print("请提供启动命令输出的登录标识。")
+        return EXIT_NO_LOGIN
+    if not LOGIN_ID.fullmatch(login_id):
+        print("LOGIN_ID_INVALID")
+        print("请检查登录标识。")
+        return EXIT_NO_LOGIN
+    attempt = _attempt_path(runtime_path, login_id)
+    if not _attempt_exists(attempt):
+        return _unavailable()
+    return _poll_attempt(runtime_path, attempt, timeout)
+
+
 def show_status(runtime_path: Path) -> int:
-    status = read_status(runtime_path)
-    state = status.get("state", "none")
-    running = _worker_running(runtime_path)
-    print(f"login: {state}" + (" (worker running)" if running else ""))
+    try:
+        with _registry_lock(runtime_path):
+            attempt = _active_attempt(runtime_path)
+            if attempt is None or not _attempt_exists(attempt):
+                print("login: none")
+                return EXIT_OK
+            print(f"LOGIN_ID {attempt.name}")
+            status = read_status(attempt)
+            finished = status.get("finished")
+            if isinstance(finished, (int, float)) and time.time() - finished >= RESULT_RETENTION_SECONDS:
+                _discard_attempt(attempt)
+                print("login: expired")
+                return EXIT_OK
+            print(f"login: {status.get('state', 'unknown')}" + (" (active)" if _attempt_running(attempt) else ""))
+    except (OSError, ValueError):
+        _print_failure({"code": "LOGIN_RESULT_UNKNOWN"})
+        return EXIT_FAILED
     return EXIT_OK
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Yuanbao WeChat QR login")
-    parser.add_argument("command", choices=("start", "wait", "status", "worker"))
+    parser.add_argument("command", choices=("start", "wait", "status", "foreground", "worker"))
     parser.add_argument("--skill-root", required=True)
+    parser.add_argument("--login-id")
     args = parser.parse_args(argv)
     skill_root = Path(args.skill_root).resolve()
     runtime_path = runtime_root(skill_root)
-    if args.command == "start":
-        return start(runtime_path, skill_root)
+    if args.command in {"start", "foreground"}:
+        return start(runtime_path, skill_root, foreground=args.command == "foreground")
     if args.command == "wait":
-        return wait(runtime_path)
+        return wait(runtime_path, args.login_id)
     if args.command == "status":
         return show_status(runtime_path)
-    return run_worker(runtime_path)
+    if not args.login_id or not LOGIN_ID.fullmatch(args.login_id):
+        parser.error("worker requires a valid --login-id")
+    return run_worker(runtime_path, _attempt_path(runtime_path, args.login_id))
 
 
 if __name__ == "__main__":

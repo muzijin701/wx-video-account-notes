@@ -102,7 +102,7 @@ If an individual media file fails to download, everything else and the offline a
 Run the client and server unit test suites from the repository root:
 
 ```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests -t ../../..
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 python3 -m unittest discover -s server
 ```
 

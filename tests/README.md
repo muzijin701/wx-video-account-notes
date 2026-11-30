@@ -9,7 +9,7 @@
 从仓库根目录运行客户端测试。`unittest discover` 从仓库顶层导入 `tests.runtime`，使客户端测试继续使用 Skill 的 `runtime` 包。
 
 ```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests -t ../../..
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 ```
 
 跨平台 CI 入口见 [tests.yml](../.github/workflows/tests.yml)。真实媒体流程见 [手动验收清单](../docs/test-cases.md)。

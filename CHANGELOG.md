@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Use Python UTF-8 mode for the Windows pipeline launcher and client CI so Chinese paths and diagnostics can be written to redirected output.
+
 ## 0.2.4
 
 - Add the public Agent Plugin Marketplace and retain the original market as a compatibility entry during migration.

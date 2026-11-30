@@ -102,7 +102,7 @@ https://weixin.qq.com/sph/your_share_id_here
 在仓库目录运行客户端与服务端单元测试：
 
 ```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -B -m unittest discover -s ../../../tests -t ../../..
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
 python3 -m unittest discover -s server
 ```
 

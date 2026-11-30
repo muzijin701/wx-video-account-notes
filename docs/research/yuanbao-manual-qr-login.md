@@ -160,7 +160,7 @@ ACCEPTANCE_PRIVATE_STATE_REMOVED
 
 第一次从缺失 Cookie 开始，实际登录、完整 Go 解析并保存权限 `0600` 的 Cookie；第二次禁止调用浏览器获取函数，仍通过已有 Cookie 完整解析并返回复用。临时 Cookie、解析器副本和二维码随独立验收目录清理；未覆盖生产配置、Cookie 或服务。此验收没有模拟真正过期的有效 Cookie、等待真实二维码过期或注册新账号；相关分支由离线回归覆盖，普通终端字符码手机实扫仍未确认。
 
-操作与恢复命令见[自部署指南](../resolver-deployment.md)。
+本节记录的是旧服务端方案的登录实验。当前本机解析与扫码登录流程见 [Skill 使用说明](../../plugin/skills/wx-video-account-notes/SKILL.md) 和 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)。
 
 ## 本轮本地交付验证（2026-10-21）
 

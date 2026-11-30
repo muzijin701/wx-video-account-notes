@@ -14,9 +14,9 @@
 
 ## 开始使用
 
-- **支持系统**：Windows x64、macOS Intel x64、Linux x64。
-- **开箱即用**：默认直接使用项目维护者提供的解析服务，无需自己搭建服务器或配置密钥。
-- **首次运行**：会自动在本机下载项目私有运行环境（Python、FFmpeg 和识别模型），需要联网和一定磁盘空间，之后会自动复用。
+- **支持系统**：Windows x64、macOS Intel x64（macOS 14 及以上）、Linux x64。
+- **本机解析与首次扫码**：链接解析和媒体处理全部在本机完成，无需搭建服务器或配置密钥。首次解析或登录态失效时，会在当前会话里弹出元宝微信登录二维码，用微信扫码即可；之后会自动复用本机保存的元宝登录态，不再弹出二维码，也不启动浏览器。
+- **首次运行与按需下载**：首次运行自举脚本会下载项目私有运行环境（Python、FFmpeg 和识别模型）；首次需要扫码登录元宝时，还会按需下载私有 Chromium（约 150–200 MB）。之后都会自动复用。
 
 ### 1. 安装与更新
 
@@ -87,7 +87,7 @@ https://weixin.qq.com/sph/your_share_id_here
   background_music.*       # 背景音乐（可用时）
   index.html               # 离线查看页面与失败提示
   note_materials.json      # 给 Agent 整理笔记用的结构化材料
-  raw.json                 # 原始解析响应
+  raw.json                 # 原始解析数据
   ocr.txt / asr.txt        # 提取的画面文字与语音转写文本
   ocr_frames/ frames/ audio/
   <slug>.md                # 最终生成的 Markdown 笔记
@@ -95,25 +95,28 @@ https://weixin.qq.com/sph/your_share_id_here
 
 即使单项媒体下载失败，已成功的内容和离线归档页面仍会保留，并在状态中明确记录失败原因。
 
-## 使用须知与自建服务
+## 使用须知与限制
 
-- **本机处理，无需显卡**：服务器只负责把分享链接解析出媒体地址；下载视频/图片、OCR 识字、语音转写（CPU 版 `faster-whisper tiny`）和撰写笔记全部在你自己的电脑上完成。
-- **默认服务说明**：默认解析服务使用公网 HTTP 传输分享链接和解析结果，且所有用户共享每分钟 30 次的请求额度；请勿用于私密内容。
-- **自建解析服务器（可选）**：如果你希望使用自己的服务器和凭证，请按[自部署指南](docs/resolver-deployment.md)在 Linux x64 服务器上部署，并通过微信扫码或手动粘贴 Cookie 维护登录态。
-- **平台限制**：暂不支持 ARM64（如 Apple Silicon Mac）、GPU 加速或首次无网初始化。
+- **全部本机处理，无需显卡**：视频号解析、下载视频/图片、OCR 识字、语音转写（CPU 版 `faster-whisper tiny`）和撰写笔记全部在你自己的电脑上完成，不依赖远程服务。
+- **登录态与便携目录**：元宝登录态和私有 Chromium 保存在当前 Skill 的 `.runtime/<os>-<arch>/`（`login/`、`browsers/`）中，保持便携干净；更新或卸载插件时会一并清除，下次需要重新微信扫码。
+- **平台限制**：暂不支持 ARM64（如 Apple Silicon Mac）、GPU 加速或首次无网初始化。Linux 若缺少 Chromium 系统运行库，命令会给出缺失提示，请按 Playwright 指引手动安装后重试（不会自动使用 `sudo`）。
 
 ## 本地开发
 
-在仓库目录运行客户端与服务端单元测试：
+在仓库目录运行单元测试：
 
 ```sh
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
-python3 -m unittest discover -s server
+```
+
+如需一并运行真实 Chromium 登录流程测试，先为开发虚拟环境安装 Chromium（Linux 需加 `--with-deps`）并设置 `WX_REQUIRE_BROWSER_TESTS=1`：
+
+```sh
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -m playwright install --no-shell chromium
 ```
 
 更多参考资料：
 
-- [自部署指南与故障排查](docs/resolver-deployment.md)
 - [手动验收清单](docs/test-cases.md) · [Skill 执行说明](plugin/skills/wx-video-account-notes/SKILL.md)
 - [仓库目录](docs/README.md) · [测试布局](tests/README.md) · [领域术语](GLOSSARY.md) · [架构决策](docs/adr/) · [解析原理](docs/research/wx-channels-architecture.md) · [变更日志](CHANGELOG.md)
 

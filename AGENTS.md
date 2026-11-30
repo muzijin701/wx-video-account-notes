@@ -7,7 +7,7 @@ User documentation: [README.md](README.md).
 - Before code exploration: `GLOSSARY.md`, relevant `docs/adr/` decisions, and `docs/agents/domain.md`.
 - Before tracker operations: `docs/agents/issue-tracker.md` (GitHub Issues via `gh`).
 - Before triage: `docs/agents/triage-labels.md` (canonical label mapping).
-- Before resolver changes: `docs/research/wx-channels-architecture.md` and `docs/research/wx-channels-upstream.md`.
+- Before WeChat Channels resolution changes: `docs/research/wx-channels-architecture.md` and `docs/research/wx-channels-upstream.md`.
 
 ## Change policy
 

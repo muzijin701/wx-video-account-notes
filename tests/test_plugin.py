@@ -1,4 +1,5 @@
 import json
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -17,8 +18,12 @@ class PluginTests(unittest.TestCase):
         claude = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(claude["name"], manifest["name"])
         self.assertEqual(claude["version"], manifest["version"])
-        for relative in (".cursor-plugin", ".grok-plugin", ".codex-plugin", "server", "docs", "tests"):
+        for relative in (".cursor-plugin", ".grok-plugin", ".codex-plugin", "server", "docs", "tests",
+                         "skills/wx-video-account-notes/runtime/resolver_config.json"):
             self.assertFalse((PLUGIN / relative).exists(), relative)
+
+        pyproject = tomllib.loads((PLUGIN / "skills/wx-video-account-notes/pyproject.toml").read_text(encoding="utf-8"))
+        self.assertEqual(pyproject["project"]["version"], manifest["version"])
 
         for name in ("README.md", "README.en.md"):
             self.assertTrue((PLUGIN / name).is_file(), name)

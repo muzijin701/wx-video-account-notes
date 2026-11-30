@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Resolve share links locally using the user's Yuanbao login instead of a remote resolver. Start a private headless Chromium on demand for WeChat QR login and reuse saved login state for later requests.
+- Remove the server distribution and document the new login and cross-platform acceptance checks. The previous implementation remains on the `muzijin701/remote-resolver-legacy` branch.
+
 ## 0.2.6
 
 - Retire the repository marketplace after validating the public Agent Plugin Marketplace. Restore copyable installation commands for the supported CLI hosts.

@@ -14,4 +14,5 @@ $env:PYTHONPATH = $skillRoot
 $env:UV_PROJECT_ENVIRONMENT = Join-Path $runtimeRoot '.venv'
 $arguments = @('run', '--locked', '--project', $skillRoot, 'python', '-X', 'utf8', '-m', 'runtime.pipeline', '--skill-root', $skillRoot, '--share-url', $ShareUrl)
 if ($OutputDir) { $arguments += @('--output-dir', $OutputDir) }
-Invoke-NativeCommand $uvCommand $arguments
+& $uvCommand @arguments
+exit $LASTEXITCODE

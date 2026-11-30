@@ -165,7 +165,7 @@ class BootstrapTests(unittest.TestCase):
 
     def test_script_contracts_are_thin_forwarders(self) -> None:
         scripts_root = SKILL_ROOT / "scripts"
-        for script_name in ("bootstrap.ps1", "bootstrap.sh", "invoke_pipeline.ps1", "invoke_pipeline.sh"):
+        for script_name in ("bootstrap.ps1", "bootstrap.sh", "invoke_pipeline.ps1", "invoke_pipeline.sh", "login.ps1", "login.sh"):
             script_text = (scripts_root / script_name).read_text(encoding="utf-8")
             self.assertIn("runtime", script_text)
             self.assertNotIn("ffmpeg-master-latest", script_text)

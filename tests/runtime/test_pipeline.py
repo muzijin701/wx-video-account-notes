@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from runtime import pipeline
+from runtime import login, pipeline
+from runtime.platform import runtime_root
+from runtime.yuanbao import LoginRequired
 
 
 class PipelineTests(unittest.TestCase):
@@ -93,6 +95,18 @@ class PipelineTests(unittest.TestCase):
             material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
             self.assertEqual(material["ocr_lines"], ["图片文字"])
             self.assertEqual(material["status"]["download"], "成功")
+
+    def test_login_required_starts_login_without_creating_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out_parent = Path(temp) / "out"
+            out_parent.mkdir()
+            args = ["--skill-root", temp, "--share-url", "https://weixin.qq.com/sph/example", "--output-dir", str(out_parent)]
+            with (patch("runtime.pipeline.resolve_share_link", side_effect=LoginRequired("需要登录")),
+                  patch("runtime.pipeline.login.start", return_value=login.EXIT_LOGIN_REQUIRED) as start):
+                code = pipeline.main(args)
+            self.assertEqual(code, login.EXIT_LOGIN_REQUIRED)
+            start.assert_called_once_with(runtime_root(Path(temp).resolve()), Path(temp).resolve())
+            self.assertEqual(list(out_parent.iterdir()), [])
 
 
 if __name__ == "__main__":

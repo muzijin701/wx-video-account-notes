@@ -16,6 +16,6 @@ ensure_uv
 [ -x "$uv_command" ] && [ -x "$venv_dir/bin/python" ] || { echo 'Private runtime is not initialized. Run scripts/bootstrap.sh first.' >&2; exit 1; }
 export PYTHONPATH="$skill_root"
 export UV_PROJECT_ENVIRONMENT="$venv_dir"
-set -- run --locked --project "$skill_root" python -m runtime.pipeline --skill-root "$skill_root" --share-url "$share_url"
+set -- run --locked --project "$skill_root" python -X utf8 -m runtime.pipeline --skill-root "$skill_root" --share-url "$share_url"
 if [ -n "$output_dir" ]; then set -- "$@" --output-dir "$output_dir"; fi
-"$uv_command" "$@"
+exec "$uv_command" "$@"

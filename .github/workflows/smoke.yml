@@ -2,11 +2,6 @@ name: Manual smoke test
 
 on:
   workflow_dispatch:
-    inputs:
-      share_url:
-        description: Video account share URL to process
-        required: true
-        type: string
 
 jobs:
   smoke:
@@ -20,26 +15,29 @@ jobs:
         working-directory: plugin/skills/wx-video-account-notes
     steps:
       - uses: actions/checkout@v4
-      - name: Bootstrap Windows runtime
+      - name: Bootstrap Windows runtime and Chromium login check
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          SHARE_URL: ${{ inputs.share_url }}
         run: |
           pwsh -File scripts/bootstrap.ps1
           pwsh -File scripts/verify_runtime.ps1
           New-Item -ItemType File -Force -Path '.runtime/windows-x64/cache/interrupted.tmp' | Out-Null
           pwsh -File scripts/bootstrap.ps1 -PruneCache
           if (Test-Path '.runtime/windows-x64/cache/interrupted.tmp') { throw 'temporary file was not cleaned' }
-          pwsh -File scripts/invoke_pipeline.ps1 -ShareUrl $env:SHARE_URL -OutputDir "$PWD/smoke-output"
+          $runtimePath = "$PWD/.runtime/windows-x64"
+          $env:PYTHONPATH = "$PWD"
+          $env:PLAYWRIGHT_BROWSERS_PATH = "$runtimePath/browsers"
+          $env:WX_REQUIRE_BROWSER_TESTS = '1'
+          & "$runtimePath/.venv/Scripts/python.exe" -X utf8 -c "from pathlib import Path; from runtime.browser import ensure_chromium; ensure_chromium(Path(r'$runtimePath'))"
+          if ($LASTEXITCODE -ne 0) { throw 'ensure_chromium failed' }
+          & "$runtimePath/.venv/Scripts/python.exe" -X utf8 -B -m unittest discover -s ../../../tests -t ../../.. -p test_login_browser.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'browser login test failed' }
           pwsh -File scripts/verify_runtime.ps1
-          & "$PWD/.runtime/windows-x64/.venv/Scripts/python.exe" -c "import platform; from runtime.platform import detect_platform; print(detect_platform().id, platform.machine()); detect_platform('FreeBSD', 'x86_64')"
+          & "$runtimePath/.venv/Scripts/python.exe" -c "import platform; from runtime.platform import detect_platform; print(detect_platform().id, platform.machine()); detect_platform('FreeBSD', 'x86_64')"
           if ($LASTEXITCODE -eq 0) { throw 'unsupported-platform detection unexpectedly succeeded' }
-      - name: Bootstrap POSIX runtime
+      - name: Bootstrap POSIX runtime and Chromium login check
         if: runner.os != 'Windows'
         shell: sh
-        env:
-          SHARE_URL: ${{ inputs.share_url }}
         run: |
           sh scripts/bootstrap.sh
           sh scripts/verify_runtime.sh
@@ -48,6 +46,14 @@ jobs:
           touch ".runtime/$runtime_id/cache/interrupted.tmp"
           sh scripts/bootstrap.sh --prune-cache
           test ! -e ".runtime/$runtime_id/cache/interrupted.tmp"
-          sh scripts/invoke_pipeline.sh --share-url "$SHARE_URL" --output-dir "$PWD/smoke-output"
+          runtime_path="$PWD/.runtime/$runtime_id"
+          export PYTHONPATH="$PWD"
+          export PLAYWRIGHT_BROWSERS_PATH="$runtime_path/browsers"
+          export WX_REQUIRE_BROWSER_TESTS=1
+          if [ "$runtime_id" = "linux-x64" ]; then
+            "$runtime_path/.venv/bin/python" -m playwright install-deps chromium
+          fi
+          "$runtime_path/.venv/bin/python" -X utf8 -c "from pathlib import Path; from runtime.browser import ensure_chromium; ensure_chromium(Path('$runtime_path'))"
+          "$runtime_path/.venv/bin/python" -X utf8 -B -m unittest discover -s ../../../tests -t ../../.. -p test_login_browser.py -v
           sh scripts/verify_runtime.sh
-          "$PWD/.runtime/$runtime_id/.venv/bin/python" -c 'import platform; from runtime.platform import detect_platform; print(detect_platform().id, platform.machine()); detect_platform("FreeBSD", "x86_64")' && exit 1 || test $? -eq 1
+          "$runtime_path/.venv/bin/python" -c 'import platform; from runtime.platform import detect_platform; print(detect_platform().id, platform.machine()); detect_platform("FreeBSD", "x86_64")' && exit 1 || test $? -eq 1

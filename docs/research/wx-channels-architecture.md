@@ -40,4 +40,4 @@ flowchart LR
 
 ## 与本项目 Skill 的关系
 
-本项目使用服务器上的 Go 解析函数，本机完成媒体处理与成稿。默认/自部署边界见 [ADR 0003](../adr/0003-resolver-ownership.md)，服务维护见[部署指南](../resolver-deployment.md)，2026-09-29 验收见[记录](../test-cases.md#record)。此前 Worker 无凭证 `401` 的定位保留在[实现调查](wx-channels-upstream.md)。
+本项目当前在本机使用用户的元宝登录态调用元宝和视频号接口，解析后继续在本机处理媒体并成稿，见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)。此前通过服务器 Go 解析的方案保留在 `muzijin701/remote-resolver-legacy` 分支；2026-09-29 验收见[历史记录](../test-cases.md#record)。此前 Worker 无凭证 `401` 的定位保留在[实现调查](wx-channels-upstream.md)。

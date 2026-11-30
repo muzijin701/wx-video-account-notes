@@ -14,9 +14,9 @@ In this example, OCR succeeded while ASR found no speech; the final note flags a
 
 ## Get started
 
-- **Supported platforms**: Windows x64, Intel macOS x64, and Linux x64.
-- **Ready out of the box**: Uses the maintainer's default resolver by default — no server setup or API key required.
-- **First run**: Automatically downloads a private local runtime (Python, FFmpeg, and OCR/ASR models). Network access and disk space are required on the first run and reused afterward.
+- **Supported platforms**: Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
+- **Local resolution with WeChat QR login**: Link resolution and media processing all run locally on your machine — no server or API key required. On first use or when your Yuanbao login expires, a WeChat QR code is shown directly in the agent session; valid login states are reused via plain HTTP without launching a browser.
+- **First run and on-demand browser**: The bootstrap step downloads a private local runtime (Python, FFmpeg, and OCR/ASR models). The first Yuanbao login downloads a private Chromium (~150–200 MB) on demand. Both are reused afterward.
 
 ### 1. Install and update
 
@@ -87,7 +87,7 @@ Each run creates a new subfolder under the output directory so existing notes ar
   background_music.*       # background music (when available)
   index.html               # offline archive viewer and error details
   note_materials.json      # structured materials for the agent
-  raw.json                 # raw resolver response
+  raw.json                 # raw resolution data
   ocr.txt / asr.txt        # extracted on-screen text and speech transcript
   ocr_frames/ frames/ audio/
   <slug>.md                # final Markdown note
@@ -95,26 +95,29 @@ Each run creates a new subfolder under the output directory so existing notes ar
 
 If an individual media file fails to download, everything else and the offline archive are still preserved and the failure is recorded.
 
-## Notes and self-hosting
+## Notes and limitations
 
-- **Runs locally without a GPU**: The server only resolves the share link. Downloading media, running OCR/ASR (CPU `faster-whisper tiny`), and writing the Markdown note all happen on your computer.
-- **Default resolver limits**: The maintainer's default resolver runs over public HTTP and shares a 30 requests/minute limit across all users. Do not use it for private or sensitive links.
-- **Self-hosted resolver (optional)**: To run your own private resolver, follow the [self-hosting guide (Chinese)](docs/resolver-deployment.md) on a Linux x64 server and maintain login cookies via WeChat QR scan or manual Cookie pasting.
-- **Unsupported setups**: ARM64 (such as Apple Silicon Macs), GPU acceleration, and offline first-time setup are not supported.
+- **All local, no GPU required**: Share-link resolution, media downloading, OCR, speech transcription (CPU `faster-whisper tiny`), and Markdown note writing all happen on your computer without any remote server.
+- **Portable runtime state**: The Yuanbao login state and on-demand Chromium live inside the Skill's `.runtime/<os>-<arch>/` (`login/` and `browsers/`). Updating or uninstalling the plugin removes them, after which a new WeChat scan is required.
+- **Unsupported setups**: ARM64 (such as Apple Silicon Macs), GPU acceleration, and offline first-time setup are not supported. On Linux, if Chromium system libraries are missing, the command reports what is missing instead of running `sudo` automatically.
 
 ## Development
 
-Run the client and server unit test suites from the repository root:
+Run the unit test suite from the repository root:
 
 ```sh
 uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
-python3 -m unittest discover -s server
+```
+
+To also enforce the real-Chromium login tests, install Playwright's Chromium first (use `--with-deps` on Linux) and set `WX_REQUIRE_BROWSER_TESTS=1`:
+
+```sh
+uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -m playwright install --no-shell chromium
 ```
 
 More documentation:
 
-- [Self-hosting guide and troubleshooting (Chinese)](docs/resolver-deployment.md)
 - [Manual smoke test checklist](docs/test-cases.md) · [Skill execution guide (Chinese)](plugin/skills/wx-video-account-notes/SKILL.md)
-- [Repository map (Chinese)](docs/README.md) · [Test layout (Chinese)](tests/README.md) · [Domain glossary (Chinese)](GLOSSARY.md) · [Architecture decisions](docs/adr/) · [Resolver architecture (Chinese)](docs/research/wx-channels-architecture.md) · [Changelog](CHANGELOG.md)
+- [Repository map (Chinese)](docs/README.md) · [Test layout (Chinese)](tests/README.md) · [Domain glossary (Chinese)](GLOSSARY.md) · [Architecture decisions](docs/adr/) · [Resolution architecture (Chinese)](docs/research/wx-channels-architecture.md) · [Changelog](CHANGELOG.md)
 
 Read [AGENTS.md](AGENTS.md) before contributing, and use GitHub Issues for bug reports or requests. Licensed under [MIT](LICENSE).

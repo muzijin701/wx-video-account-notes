@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Sequence
 
 from runtime.archive import write_archive
+from runtime import login
 from runtime.resolve_link import resolve_share_link
+from runtime.yuanbao import LoginRequired
 from runtime.download_video import download_file
 from runtime.media_extract import extract_ocr_frames, extract_visual_frames, extract_audio
 from runtime.ocr_runner import run_ocr
@@ -36,7 +38,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     skill_root = Path(args.skill_root).resolve()
     runtime_path = runtime_root(skill_root)
-    resolved = resolve_share_link(args.share_url)
+    try:
+        resolved = resolve_share_link(args.share_url, runtime_path)
+    except LoginRequired as exc:
+        print(f"[pipeline] LOGIN_REQUIRED: {exc}", flush=True)
+        return login.start(runtime_path, skill_root)
     slug = slugify(resolved.get("title") or resolved.get("author") or "wx_channels_video")
     parent = Path(args.output_dir).resolve() if args.output_dir else Path.cwd().resolve()
     parent.mkdir(parents=True, exist_ok=True)

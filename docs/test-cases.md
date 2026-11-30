@@ -1,74 +1,31 @@
 # Manual smoke test checklist
 
-Release checks that use real downloads, services, and models. Offline unit tests are documented in the [README](../README.md#本地开发).
-
-For self-hosting, follow the [deployment guide](resolver-deployment.md) and edit `api_url` and `access_key` in the installed Skill's `runtime/resolver_config.json` before resolver and full Skill checks. Optional environment overrides take precedence. The September 29 record below covers only the default resolver ([issue #4](https://github.com/muzijin701/wx-video-account-notes/issues/4)).
+These checks use real accounts, downloads and models. Offline tests are documented in [tests/README.md](../tests/README.md). Use a separate Skill installation and a test account; do not publish login state, QR codes or token-bearing responses.
 
 ## Prerequisites
 
-- Run on Windows x64, Intel macOS x64, or Linux x64.
-- Allow access to the WeChat Channels resolver, GitHub Releases, and Hugging Face.
-- Use a fresh skill directory, or back up and remove the platform-specific `.runtime/<os>-<arch>/` before testing first-run behavior.
-
-Run from the Skill directory; replace the sample link with a valid share link:
-
-| Step | Windows | macOS / Linux |
-| --- | --- | --- |
-| Bootstrap | `pwsh -File scripts/bootstrap.ps1` | `sh scripts/bootstrap.sh` |
-| Verify assets | `pwsh -File scripts/verify_runtime.ps1` | `sh scripts/verify_runtime.sh` |
-| Process | `pwsh -File scripts/invoke_pipeline.ps1 -ShareUrl "https://weixin.qq.com/sph/your_share_id_here"` | `sh scripts/invoke_pipeline.sh --share-url "https://weixin.qq.com/sph/your_share_id_here"` |
+- Windows x64, Intel macOS 14 or later, or Linux x64; network access to Yuanbao, WeChat Channels, GitHub Releases and Hugging Face.
+- Use a fresh Skill installation for first-run checks. Preserve existing runtimes and login state.
 
 ## Cases
 
-1. **Video post, default output**: use `https://weixin.qq.com/sph/AybwTXRwkt`. Confirm the output contains `<slug>.mp4`, `note_materials.json`, `raw.json`, `ocr.txt`, `asr.txt`, `ocr_frames/`, `frames/`, `audio/`, and `index.html`; confirm that `note_materials.json` contains `visual_frames`.
-2. **Image post, default output**: use `https://weixin.qq.com/sph/AeGgo9k3KL`. Confirm images are written to `images/`, video/audio/ASR are skipped, `asr.txt` is empty, and the result records that the image post has no audio.
-3. **Custom output directory**: confirm all note materials are written to the requested directory and the agent can create the final `<slug>.md` beside them.
-4. **First bootstrap**: confirm creation of `.runtime/<os>-<arch>/`, reuse of compatible PATH uv (>=0.11.25) or download and verification of pinned private uv when missing/incompatible, then private Python, FFmpeg, model, and locked dependency sync. Check missing, old, broken, and compatible PATH uv separately; preserve the system installation.
-5. **Repeat bootstrap**: confirm verified assets are reused rather than downloaded again and different platform directories are not reused.
-6. **Failure recovery**: simulate an asset download, verification, or extraction failure. Confirm a non-zero exit, an error naming the asset, cleanup of `.tmp` files, preservation of completed assets, and no success report.
-7. **Unsupported platform**: run on an unsupported OS or architecture. Confirm immediate failure with the detected OS/architecture and supported scope.
-8. **Public resolver**: from the maintainer's machine, check that a missing Cookie produces `LOGIN_REQUIRED`, a wrong access key produces `UNAUTHORIZED`, and a working Cookie resolves a valid share link. Confirm unrelated routes return 404 and repeated requests hit the rate limit. Do not record response bodies or tokens.
-9. **Full Skill acceptance**: use `https://weixin.qq.com/sph/AHhuzPE3Pi` from the maintainer's machine through the public HTTP endpoint. Confirm media download, `note_materials.json`, OCR/ASR status and final `<slug>.md`. If the media is unavailable, use another valid link and record only the reason for substitution.
-10. **Cookie update**: check that real terminal input does not echo. Replacement, failure exit and preservation of the old file are covered by [unit tests](../server/test_update_cookie.py).
-11. **systemd lifecycle (test server only)**: install with private `config.json`; migration from `client.json` preserves the access key and original file. Verify resolver/gateway units with `systemd-analyze verify`. Installation must not open a browser or maintain Cookie; upgrading disables/removes legacy Cookie timer/service and removes QQ credentials/schedule fields while preserving the access key and Cookie. Enable/start resolver/gateway, check unauthenticated 401, and resolve a real link. Test stop/disable/reboot and enabled restart recovery separately. Follow the [deployment guide](resolver-deployment.md).
-12. **WeChat QR maintenance**: use the [standalone check](#standalone-wechat-login-check) to verify fresh WeChat QR login and full Go parsing through stdin without publishing Cookie. In an isolated maintenance runtime, test missing/expired Cookie, actual replacement with permissions 0600, and a second run that must reuse Cookie without a browser. Network/5xx/interface errors must preserve Cookie and avoid login. See the [record](research/yuanbao-manual-qr-login.md).
-13. **Terminal QR and failure boundaries**: on ordinary SSH, confirm the Unicode QR is scannable with a phone, including light/dark themes and sufficient width. Confirm explicit agreement before QR display and before recognized registration controls; test new-account registration separately. Native QR expiry may refresh within the same three-minute deadline. Cancellation, extra verification, timeout, interruption or failed replacement must preserve the old Cookie and close Chromium. No passwords, SMS, mail or background retries may run. Manual Cookie pasting remains recovery.
+1. Run the platform bootstrap and verification scripts; confirm private assets are installed and reused on a second run.
+2. Process a valid share link without a login state. Confirm Chromium is obtained on demand, the QR appears in the agent conversation, and WeChat scanning leads to a successful login and resolution.
+3. Process another valid link with the saved state. Confirm it is reused without starting Chromium or showing a QR.
+4. In an isolated installation, test expired login, QR refresh, timeout, cancellation and additional verification. Confirm failure preserves the previous state and the agent displays a refreshed QR when needed.
+5. Check that network or upstream errors do not erase the saved state or trigger an unnecessary login. Confirm credentials are absent from output, logs, `raw.json` and note materials.
+6. Process video and image posts and check the media, OCR/ASR status, offline archive and final Markdown. Repeat with a custom output directory and a download failure.
+7. Repeat the login and processing flow on each supported platform and agent host; verify the background login survives between tool calls and the displayed QR is scannable. On Linux without browser libraries, verify that the error explains the required system dependencies.
 
-## Standalone WeChat login check
+## Windows and Codex acceptance (2026-11-30)
 
-Optional developer acceptance on a Linux x64 test host; ordinary deployment does not require this. Use an interactive SSH terminal and a separate checkout. Browser setup installs system libraries through the package manager and needs root or sudo.
+On Windows x64, a fresh isolated Skill copy completed bootstrap and downloaded its private Chromium on first login. Codex displayed the real WeChat QR; a phone scan produced `LOGIN_OK` in a separate wait command. A subsequent real video share-link run reused the saved login without a running private Chromium, downloaded the video, and produced an offline archive and note materials reporting successful download, OCR and ASR. The generated final Markdown note was not evaluated. No login state or response contents were recorded here.
 
-```sh
-git clone --branch main https://github.com/muzijin701/wx-video-account-notes.git ~/wx-notes-branch-check
-cd ~/wx-notes-branch-check
-uv_command=$(sh plugin/skills/wx-video-account-notes/scripts/ensure_uv.sh)
-export UV_PROJECT_ENVIRONMENT="$PWD/.runtime/server/.venv"
-export UV_PYTHON_INSTALL_DIR="$PWD/.runtime/server/python"
-export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/server/browsers"
-"$uv_command" sync --locked --project server --python 3.13.14
-"$UV_PROJECT_ENVIRONMENT/bin/python" -m unittest discover -s server
-"$UV_PROJECT_ENVIRONMENT/bin/python" -m playwright install --with-deps --no-shell chromium
-"$UV_PROJECT_ENVIRONMENT/bin/python" server/smoke_browser.py
-```
+Codex's PowerShell tool reported a generic exit code 1 for a process that exited 20; the Skill therefore follows the printed login markers. macOS, Linux, other agent hosts, real login expiry and QR refresh remain unverified by this run.
 
-Expect passing tests and `BROWSER_SMOKE_OK`. To check real login and full parsing without publishing Cookie, prepare a private test configuration:
+## Historical records
 
-```sh
-umask 077
-mkdir -p .runtime/server
-if [ ! -e .runtime/server/login-check.json ]; then
-  cp server/config.example.json .runtime/server/login-check.json
-fi
-chmod 600 .runtime/server/login-check.json
-```
-
-Set `access_key` to `login-check-only` and `verify_link` to a valid share link in that file. No QQ account or password is needed. Then run:
-
-```sh
-.runtime/server/.venv/bin/python server/check_login.py --config .runtime/server/login-check.json
-```
-
-Explicitly accept the displayed agreements before scanning. Both `YUANBAO_LOGIN_OK` and `YUANBAO_PARSE_OK` are required for success. The checker cleans temporary login state on exit and never publishes Cookie. Terminal QR scanning, refresh, registration and service lifecycle need the separate checks above.
+The following records describe the retired remote-resolver design and are not instructions for the current version.
 
 ## Record
 

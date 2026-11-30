@@ -1,6 +1,6 @@
 # ADR 0005: Manual WeChat QR Cookie maintenance
 
-Status: Accepted (2026-10-21). Supersedes [ADR 0004](0004-self-deployed-browser-login.md). Superseded by [ADR 0009](0009-local-resolution-with-yuanbao-login.md) once implemented (decided 2026-11-30).
+Status: Accepted (2026-10-21). Supersedes [ADR 0004](0004-self-deployed-browser-login.md). Superseded by [ADR 0009](0009-local-resolution-with-yuanbao-login.md) (implemented 2026-11-30).
 
 ## Decision
 
@@ -20,4 +20,4 @@ Upgrades preserve the existing resolver access key and Cookie, remove obsolete Q
 
 On the isolated Aliyun Linux checkout, a real WeChat scan produced `COOKIE_UPDATED` after full parsing, followed by `COOKIE_REUSED` with browser acquisition prohibited by the acceptance harness. Generated test Cookie and temporary runtime were removed; production configuration, Cookie and services were not modified. Offline tests cover safe replacement, unknown status, QR rendering, bounded refresh, cancellation/verification handling, browser cleanup and installer migration. Ordinary SSH terminal phone scanning, live QR expiry and new-account registration remain separate manual checks. Future Tencent verification behavior is not guaranteed.
 
-The [QR research](../research/yuanbao-manual-qr-login.md) records the browser experiments; the [HTTP comparison](../research/yuanbao-http-qr-login.md) records why pure HTTP was not selected. User operation is documented in the [deployment guide](../resolver-deployment.md).
+The [QR research](../research/yuanbao-manual-qr-login.md) records the browser experiments; the [HTTP comparison](../research/yuanbao-http-qr-login.md) records why pure HTTP was not selected. Current user operation is documented in the [Skill instructions](../../plugin/skills/wx-video-account-notes/SKILL.md).

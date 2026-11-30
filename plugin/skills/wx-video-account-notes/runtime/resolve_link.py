@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 import json
-import os
+import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-_CONFIG = json.loads(Path(__file__).with_name("resolver_config.json").read_text(encoding="utf-8"))
+from runtime.yuanbao import (
+    FEED_API,
+    PARSE_API,
+    YUANBAO,
+    LoginRequired,
+    check_login,
+    load_cookie,
+)
+
+SHARE_LINK = re.compile(r"https://weixin\.qq\.com/sph/[A-Za-z0-9_-]+/?")
 
 
 def _video_urls(payload: dict) -> list[str]:
@@ -30,7 +40,7 @@ def _pick_image_urls(payload: dict) -> list[str]:
     return urls
 
 
-def parse_worker_payload(payload: dict) -> dict:
+def parse_feed_payload(payload: dict) -> dict:
     author_info = payload.get("data", {}).get("authorInfo", {})
     feed_info = payload.get("data", {}).get("feedInfo", {})
     image_urls = _pick_image_urls(payload)
@@ -38,7 +48,7 @@ def parse_worker_payload(payload: dict) -> dict:
     bgm = bgm if isinstance(bgm, dict) else {}
     video_urls = _video_urls(payload)
     if not video_urls and not image_urls and not feed_info.get("coverUrl"):
-        raise RuntimeError("No downloadable media URL found in resolver response")
+        raise RuntimeError("No downloadable media URL found in the Channels response")
     video_url = video_urls[0] if video_urls else ""
     media_type = "video" if video_urls else "image"
     return {
@@ -55,45 +65,58 @@ def parse_worker_payload(payload: dict) -> dict:
     }
 
 
-def resolve_share_link(share_url: str) -> dict:
+def resolve_share_link(share_url: str, runtime_path: Path, transport=None) -> dict:
+    """Resolve a share link with the saved Yuanbao login; raises LoginRequired when it is absent or rejected."""
     import httpx
-    configured_url = os.environ.get("WX_VIDEO_ACCOUNT_RESOLVE_API", "").strip()
-    configured_key = os.environ.get("WX_VIDEO_ACCOUNT_RESOLVE_KEY", "").strip()
-    if bool(configured_url) != bool(configured_key):
-        raise RuntimeError("自部署解析服务需要同时设置 WX_VIDEO_ACCOUNT_RESOLVE_API 和 WX_VIDEO_ACCOUNT_RESOLVE_KEY。")
-    api_url = configured_url or _CONFIG["api_url"]
-    access_key = configured_key or _CONFIG["access_key"]
+
+    if not SHARE_LINK.fullmatch(share_url):
+        raise RuntimeError("视频号分享链接格式不正确，应为 https://weixin.qq.com/sph/...。")
+    cookie = load_cookie(runtime_path)
+    if not cookie:
+        raise LoginRequired("尚未保存元宝登录态，需要先用微信扫码登录元宝。")
     try:
-        response = httpx.get(
-            api_url,
-            params={"url": share_url},
-            headers={"Authorization": f"Bearer {access_key}"},
-            timeout=70.0,
-        )
+        with httpx.Client(timeout=30, follow_redirects=False, transport=transport) as client:
+            if not check_login(client, cookie):
+                raise LoginRequired("元宝登录态已失效，需要重新用微信扫码登录。")
+            response = client.post(
+                PARSE_API, json={"type": "video_channel_url", "url": share_url, "scene": 1},
+                headers={"Cookie": cookie, "Referer": YUANBAO, "Origin": YUANBAO.rstrip("/")})
+            if response.status_code == 401:
+                raise LoginRequired("元宝登录态已失效，需要重新用微信扫码登录。")
+            response.raise_for_status()
+            parsed = response.json()
+            if not isinstance(parsed, dict) or parsed.get("code") != 0 or not isinstance(parsed.get("data"), dict):
+                raise RuntimeError("元宝未能解析该链接：内容不可用，或元宝接口已变化。")
+            playable = parsed["data"].get("playable_url")
+            target = urlsplit(playable) if isinstance(playable, str) else None
+            if (target is None or target.scheme != "https" or target.hostname != "channels.weixin.qq.com"
+                    or target.username or target.password or target.port not in (None, 443)):
+                raise RuntimeError("元宝返回的视频号地址发生变化，无法继续。")
+            query = parse_qs(target.query)
+            if not query.get("token") or not query.get("eid"):
+                raise RuntimeError("元宝返回缺少视频号访问参数，无法继续。")
+            feed_response = client.post(
+                FEED_API, json={"baseReq": {"generalToken": query["token"][0]}, "exportId": query["eid"][0]},
+                headers={"Referer": "https://channels.weixin.qq.com/finder-preview/pages/feed",
+                         "Origin": "https://channels.weixin.qq.com"})
+            feed_response.raise_for_status()
+            feed = feed_response.json()
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(f"解析请求失败（HTTP {exc.response.status_code}），请稍后重试。") from None
     except httpx.RequestError as exc:
-        raise RuntimeError("解析服务不可达，请检查所选服务或稍后重试。") from exc
-    try:
-        payload = response.json()
+        raise RuntimeError("无法连接元宝或视频号服务，请检查网络后重试。") from exc
     except ValueError as exc:
-        raise RuntimeError("解析服务返回了无效响应，请联系所选服务的维护者。") from exc
-    code = payload.get("code") if isinstance(payload, dict) else None
-    if response.status_code != 200 or code != "OK":
-        messages = {
-            "UNAUTHORIZED": "解析凭证不匹配，请检查所选服务的访问凭证。",
-            "RATE_LIMITED": "解析请求过于频繁，请稍后重试。",
-            "INVALID_LINK": "视频号分享链接格式不正确。",
-            "LOGIN_REQUIRED": "解析服务缺少元宝登录态，请联系所选服务的维护者更新 Cookie。",
-            "LOGIN_EXPIRED_OR_UPSTREAM_CHANGED": "元宝登录态可能失效或上游接口已变化，请联系所选服务的维护者检查。",
-            "FEED_UNAVAILABLE_OR_UPSTREAM_CHANGED": "媒体动态不可用或上游接口已变化，请换可用链接或联系所选服务的维护者。",
-            "RESOLVER_UNAVAILABLE": "解析服务暂时不可用，请稍后重试或联系所选服务的维护者。",
-        }
-        raise RuntimeError(messages.get(code, "解析失败，请联系所选服务的维护者检查状态。"))
-    feed = payload.get("data")
-    if not isinstance(feed, dict):
-        raise RuntimeError("解析服务返回了无效媒体数据，请联系所选服务的维护者。")
+        raise RuntimeError("元宝或视频号返回了无法识别的内容，上游接口可能已变化。") from exc
+    data = feed.get("data") if isinstance(feed, dict) else None
+    error = data.get("errMsg") or {} if isinstance(data, dict) else {}
+    if (not isinstance(data, dict) or feed.get("errCode", 0) != 0 or not isinstance(error, dict)
+            or error.get("type", 0) != 0 or error.get("title") or error.get("content")):
+        raise RuntimeError("媒体动态不可用或视频号接口已变化，请换可用链接后重试。")
+    if not isinstance(data.get("feedInfo"), dict):
+        raise RuntimeError("视频号返回的动态信息格式发生变化。")
     try:
-        resolved = parse_worker_payload(feed)
+        resolved = parse_feed_payload(feed)
     except (AttributeError, RuntimeError, TypeError) as exc:
-        raise RuntimeError("媒体动态缺少可下载内容，请换可用链接或联系所选服务的维护者。") from exc
-    resolved["raw_text"] = json.dumps(payload, ensure_ascii=False, indent=2)
+        raise RuntimeError("媒体动态缺少可下载内容，请换可用链接后重试。") from exc
+    resolved["raw_text"] = json.dumps({"parse": parsed, "feed": feed}, ensure_ascii=False, indent=2)
     return resolved

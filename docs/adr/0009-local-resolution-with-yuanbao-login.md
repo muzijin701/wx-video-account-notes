@@ -1,6 +1,6 @@
 # ADR 0009: Resolve share links locally with a per-user Yuanbao login
 
-Status: Accepted (2026-11-30), implementation pending. Supersedes [ADR 0003](0003-resolver-ownership.md), [ADR 0004](0004-self-deployed-browser-login.md) and [ADR 0005](0005-manual-wechat-cookie-maintenance.md) once implemented.
+Status: Accepted and implemented (2026-11-30). Supersedes [ADR 0003](0003-resolver-ownership.md), [ADR 0004](0004-self-deployed-browser-login.md) and [ADR 0005](0005-manual-wechat-cookie-maintenance.md).
 
 ## Decision
 

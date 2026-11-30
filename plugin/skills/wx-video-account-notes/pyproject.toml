@@ -1,7 +1,7 @@
 [project]
 name = "wx-video-account-notes-runtime"
-version = "0.2.6"
-description = "Runtime helpers for the wx-video-account-notes Codex skill."
+version = "0.3.0"
+description = "Runtime helpers for the wx-video-account-notes skill."
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "httpx==0.28.1",
@@ -11,6 +11,7 @@ dependencies = [
     "huggingface-hub==1.21.0",
     "tqdm==4.68.3",
     "Pillow==12.2.0",
+    "playwright==1.64.0",
 ]
 
 [tool.uv]

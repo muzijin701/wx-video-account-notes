@@ -52,7 +52,11 @@ skills update wx-video-account-notes -g
 
 从旧市场迁移时，先验证新安装能调用 Skill，再停用原市场 `wx-video-account-notes-dev` 下的同名插件。安装或更新后，请开启新会话再调用。
 
-Antigravity 用户可克隆[本仓库](https://github.com/muzijin701/wx-video-account-notes)，在仓库根目录执行 `agy plugin install ./plugin`。
+Antigravity 可直接从 GitHub 安装。
+
+```sh
+agy plugin install https://github.com/muzijin701/wx-video-account-notes
+```
 
 ### 2. 发送视频号分享链接生成笔记
 

@@ -32,7 +32,7 @@ class DocsLayoutTests(unittest.TestCase):
                     'copilot plugin install wx-video-account-notes@agent-plugin-marketplace',
                 ):
                     self.assertIn(command, instructions)
-                self.assertIn("agy plugin install ./plugin", instructions)
+                self.assertIn("agy plugin install https://github.com/muzijin701/wx-video-account-notes", instructions)
 
         deployment = (REPO_ROOT / "docs/resolver-deployment.md").read_text(encoding="utf-8")
         self.assertIn("plugins/cache/agent-plugin-marketplace/wx-video-account-notes/", deployment)

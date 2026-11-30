@@ -1,7 +1,6 @@
 # 测试布局
 
 - `test_plugin.py` 和 `test_skill.py` 检查宿主清单、标识、独立 Skill 和客户端包边界。
-- `test_legacy_marketplace.py` 检查迁移期间的兼容市场入口。
 - `test_docs_layout.py` 检查文档入口。
 - `runtime/` 包含客户端运行时用例，`evals.json` 保存 Skill 评估用例。
 - 服务端单元测试、浏览器冒烟入口和上游 Go 测试在 [server/](../server/)。

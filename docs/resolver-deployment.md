@@ -18,7 +18,7 @@
 
 ```sh
 mkdir -p /root/projects
-git clone --branch main https://github.com/MuZiJin701/wx-video-account-notes.git /root/projects/wx-video-account-notes
+git clone --branch main https://github.com/muzijin701/wx-video-account-notes.git /root/projects/wx-video-account-notes
 cd /root/projects/wx-video-account-notes
 sh server/install.sh
 ```
@@ -76,9 +76,11 @@ cat config.json
 | --- | --- |
 | `skills` CLI 全局安装 | `~/.agents/skills/wx-video-account-notes/runtime/resolver_config.json` |
 | Antigravity 插件安装 | `~/.gemini/config/plugins/wx-video-account-notes/skills/wx-video-account-notes/runtime/resolver_config.json` |
-| Codex 插件安装 | `~/.codex/plugins/cache/wx-video-account-notes-dev/wx-video-account-notes/<版本号>/skills/wx-video-account-notes/runtime/resolver_config.json` |
+| Codex 插件安装 | `~/.codex/plugins/cache/agent-plugin-marketplace/wx-video-account-notes/<版本号>/skills/wx-video-account-notes/runtime/resolver_config.json` |
 | Claude Code 插件安装 | `~/.claude/plugins/` 下对应插件目录中的 `skills/wx-video-account-notes/runtime/resolver_config.json` |
 | Grok Build / Copilot CLI | 各自插件安装目录中的 `skills/wx-video-account-notes/runtime/resolver_config.json` |
+
+Codex 用户可运行 `codex plugin list --marketplace agent-plugin-marketplace`，查看 `wx-video-account-notes@agent-plugin-marketplace` 的已安装版本并替换 `<版本号>`。如果设置了 `CODEX_HOME`，用对应目录替代 `~/.codex`。
 
 先备份原文件，再将内容改为你自己的服务器地址和凭证：
 

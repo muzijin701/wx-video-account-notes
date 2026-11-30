@@ -2,7 +2,7 @@
 
 Turn a WeChat Channels share link into downloaded videos or images, offline archives, OCR/ASR note materials, and a structured Markdown note written by your AI agent.
 
-[简体中文](README.md) · [![Tests](https://github.com/MuZiJin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/MuZiJin701/wx-video-account-notes/actions/workflows/tests.yml)
+[简体中文](README.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
 
 ## See it in action
 
@@ -28,7 +28,7 @@ Run the command below and select your host (Codex, Claude Code, Antigravity, Gro
 
 ```sh
 npm install -g skills
-skills add https://github.com/MuZiJin701/wx-video-account-notes.git -g
+skills add https://github.com/muzijin701/wx-video-account-notes.git -g
 ```
 
 Update later:
@@ -37,21 +37,22 @@ Update later:
 skills update wx-video-account-notes -g
 ```
 
-If you use `cc-switch`, add `https://github.com/MuZiJin701/wx-video-account-notes.git` directly.
+If you use `cc-switch`, add `https://github.com/muzijin701/wx-video-account-notes.git` directly.
 
 #### Option 2: Native plugin CLI commands
 
-Once the catalog is available in the [public marketplace](https://github.com/muzijin701/agent-plugin-marketplace), follow its instructions to install `wx-video-account-notes@agent-plugin-marketplace`. Verify that the new installation can invoke the Skill before disabling the old installation. The commands below are available during the transition.
+Use the commands below to add the [public marketplace](https://github.com/muzijin701/agent-plugin-marketplace) and install the plugin. Codex desktop can also add the marketplace in the Plugins Directory.
 
-| Host | Install command |
-| --- | --- |
-| Codex | `codex plugin marketplace add https://github.com/MuZiJin701/wx-video-account-notes.git`<br>`codex plugin add wx-video-account-notes@wx-video-account-notes-dev` |
-| Claude Code | `claude plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`claude plugin install wx-video-account-notes@wx-video-account-notes-dev` |
-| Antigravity | `agy plugin install https://github.com/MuZiJin701/wx-video-account-notes` |
-| Grok Build | `grok plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`grok plugin install wx-video-account-notes --trust` |
-| GitHub Copilot CLI | `copilot plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`copilot plugin install wx-video-account-notes@wx-video-account-notes-dev` |
+| Client | Add the marketplace | Install the plugin |
+| --- | --- | --- |
+| Codex CLI | `codex plugin marketplace add muzijin701/agent-plugin-marketplace` | `codex plugin add wx-video-account-notes@agent-plugin-marketplace` |
+| Claude Code | `claude plugin marketplace add muzijin701/agent-plugin-marketplace` | `claude plugin install wx-video-account-notes@agent-plugin-marketplace` |
+| Grok Build | `grok plugin marketplace add muzijin701/agent-plugin-marketplace` | `grok plugin install wx-video-account-notes` |
+| GitHub Copilot CLI | `copilot plugin marketplace add muzijin701/agent-plugin-marketplace` | `copilot plugin install wx-video-account-notes@agent-plugin-marketplace` |
 
-To update a native plugin installation, run your host's update command (for example, `codex plugin marketplace upgrade wx-video-account-notes-dev` or `claude plugin update wx-video-account-notes@wx-video-account-notes-dev`) or re-run the install command, then open a new session.
+When migrating, verify the Skill in the new installation before disabling the copy from `wx-video-account-notes-dev`. Open a new session after installing or updating.
+
+For Antigravity, clone [this repository](https://github.com/muzijin701/wx-video-account-notes) and run `agy plugin install ./plugin` from its root.
 
 ### 2. Send a share link to generate notes
 

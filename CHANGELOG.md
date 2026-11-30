@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Retire the repository marketplace after validating the public Agent Plugin Marketplace. Restore copyable installation commands for the supported CLI hosts.
+- Update the plugin publisher metadata to muzijin701 and document the new Codex cache path for self-hosted resolver configuration.
+
 ## 0.2.5
 
 - Use Python UTF-8 mode for the Windows pipeline launcher and client CI so Chinese paths and diagnostics can be written to redirected output.

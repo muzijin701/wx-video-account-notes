@@ -2,7 +2,7 @@
 
 输入微信视频号分享链接，自动下载视频或图文图片，提取画面文字（OCR）和语音字幕（ASR），并由 Agent 整理成结构化 Markdown 笔记与离线归档。
 
-[English README](README.en.md) · [![Tests](https://github.com/MuZiJin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/MuZiJin701/wx-video-account-notes/actions/workflows/tests.yml)
+[English README](README.en.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
 
 ## 使用效果
 
@@ -28,7 +28,7 @@
 
 ```sh
 npm install -g skills
-skills add https://github.com/MuZiJin701/wx-video-account-notes.git -g
+skills add https://github.com/muzijin701/wx-video-account-notes.git -g
 ```
 
 后续更新：
@@ -37,21 +37,22 @@ skills add https://github.com/MuZiJin701/wx-video-account-notes.git -g
 skills update wx-video-account-notes -g
 ```
 
-如果使用 `cc-switch`，直接在其中输入仓库地址 `https://github.com/MuZiJin701/wx-video-account-notes.git` 即可。
+如果使用 `cc-switch`，直接在其中输入仓库地址 `https://github.com/muzijin701/wx-video-account-notes.git` 即可。
 
 #### 方式二：使用各 Agent 原生插件命令
 
-[公共插件市场](https://github.com/muzijin701/agent-plugin-marketplace)的目录上线后，可按市场说明安装 `wx-video-account-notes@agent-plugin-marketplace`。迁移时先验证新安装能调用 Skill，再停用旧市场中的同名插件。过渡期间可继续使用下表中的命令。
+按下表添加[公共插件市场](https://github.com/muzijin701/agent-plugin-marketplace)并安装插件。Codex 桌面端也可在插件目录中添加该市场。
 
-| 宿主 | 安装命令 |
-| --- | --- |
-| Codex | `codex plugin marketplace add https://github.com/MuZiJin701/wx-video-account-notes.git`<br>`codex plugin add wx-video-account-notes@wx-video-account-notes-dev` |
-| Claude Code | `claude plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`claude plugin install wx-video-account-notes@wx-video-account-notes-dev` |
-| Antigravity | `agy plugin install https://github.com/MuZiJin701/wx-video-account-notes` |
-| Grok Build | `grok plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`grok plugin install wx-video-account-notes --trust` |
-| GitHub Copilot CLI | `copilot plugin marketplace add MuZiJin701/wx-video-account-notes`<br>`copilot plugin install wx-video-account-notes@wx-video-account-notes-dev` |
+| 客户端 | 添加市场 | 安装插件 |
+| --- | --- | --- |
+| Codex CLI | `codex plugin marketplace add muzijin701/agent-plugin-marketplace` | `codex plugin add wx-video-account-notes@agent-plugin-marketplace` |
+| Claude Code | `claude plugin marketplace add muzijin701/agent-plugin-marketplace` | `claude plugin install wx-video-account-notes@agent-plugin-marketplace` |
+| Grok Build | `grok plugin marketplace add muzijin701/agent-plugin-marketplace` | `grok plugin install wx-video-account-notes` |
+| GitHub Copilot CLI | `copilot plugin marketplace add muzijin701/agent-plugin-marketplace` | `copilot plugin install wx-video-account-notes@agent-plugin-marketplace` |
 
-更新原生插件时，可执行对应宿主的更新命令（如 `codex plugin marketplace upgrade wx-video-account-notes-dev`、`claude plugin update wx-video-account-notes@wx-video-account-notes-dev`）或重新运行安装命令；更新后请开启新会话再使用。
+从旧市场迁移时，先验证新安装能调用 Skill，再停用原市场 `wx-video-account-notes-dev` 下的同名插件。安装或更新后，请开启新会话再调用。
+
+Antigravity 用户可克隆[本仓库](https://github.com/muzijin701/wx-video-account-notes)，在仓库根目录执行 `agy plugin install ./plugin`。
 
 ### 2. 发送视频号分享链接生成笔记
 

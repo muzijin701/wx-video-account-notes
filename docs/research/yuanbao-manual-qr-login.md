@@ -1,6 +1,6 @@
 # 元宝手动扫码登录需求澄清
 
-日期：2026-10-21。分支：`codex/explore-qq-yuanbao-login`。
+日期：2026-10-21。分支：`codex/explore-qq-yuanbao-login`（已合入 `main` 并删除；历史见 `muzijin701/remote-resolver-legacy` 和 `main` 提交历史）。
 
 状态：用户已选定 Playwright/Chromium 微信扫码方案，手动维护与安装流程已改造，并通过隔离服务器的真实扫码、完整解析和 Cookie 复用检查；尚未部署生产。当前设计见 [ADR 0005](../adr/0005-manual-wechat-cookie-maintenance.md)。[ADR 0004](../adr/0004-self-deployed-browser-login.md) 与 [QQ 登录实验](yuanbao-qq-login.md) 中的定时密码登录和邮件告警属于历史方案。
 

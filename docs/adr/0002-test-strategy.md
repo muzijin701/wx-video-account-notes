@@ -18,6 +18,10 @@ The unit suite stays offline. A separate Linux CI smoke job installs locked Play
 
 QQ password-login exploration was paused on 2026-10-20, then replaced at the user's request by [manual WeChat QR maintenance](0005-manual-wechat-cookie-maintenance.md) on 2026-10-21. The current `server/check_login.py --config ...` checks a fresh WeChat scan and full parsing in a temporary runtime without publishing Cookie. Password/mail entry points are removed; historical evidence remains in the [research record](../research/yuanbao-qq-login.md#探索暂停与分支隔离2026-10-20). Offline tests and credential-free browser smoke do not establish real account login success.
 
+### 2026-11-30 login tests
+
+Once [ADR 0009](0009-local-resolution-with-yuanbao-login.md) is implemented, the Yuanbao login flow is tested with a real Chromium against local fixture pages that imitate Yuanbao's login, and resolution with a mocked HTTP transport. CI downloads Chromium for this; no real account is used. A real WeChat scan remains controlled manual acceptance.
+
 ## Canonical vocabulary
 
 - **Unit test**: offline test of one module or pure Python behavior; it does not download assets or call real FFmpeg or models.

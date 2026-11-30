@@ -1,6 +1,6 @@
 # ADR 0005: Manual WeChat QR Cookie maintenance
 
-Status: Accepted (2026-10-21). Supersedes [ADR 0004](0004-self-deployed-browser-login.md).
+Status: Accepted (2026-10-21). Supersedes [ADR 0004](0004-self-deployed-browser-login.md). Superseded by [ADR 0009](0009-local-resolution-with-yuanbao-login.md) once implemented (decided 2026-11-30).
 
 ## Decision
 

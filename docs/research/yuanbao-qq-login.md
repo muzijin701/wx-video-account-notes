@@ -1,6 +1,6 @@
 # QQ 密码登录与元宝 Cookie 实验
 
-日期：2026-10-20。最初可视实验基于 `d5ebf23`，探索分支为 `codex/explore-qq-yuanbao-login`；独立真实登录检查入口由 `effab68` 引入。
+日期：2026-10-20。最初可视实验基于 `d5ebf23`，探索分支为 `codex/explore-qq-yuanbao-login`（已合入 `main` 并删除；历史见 `muzijin701/remote-resolver-legacy` 和 `main` 提交历史）；独立真实登录检查入口由 `effab68` 引入。
 
 > 历史记录：2026-10-21 用户改用 [Playwright/Chromium 微信扫码手动维护](yuanbao-manual-qr-login.md#微信手动维护改造与真实验收2026-10-21)。当前实现已移除密码登录、QQ 邮箱和自动维护代码，以下旧命令、函数、分支隔离与验收描述按当时版本保留，不是当前操作入口或交付限制。旧实现可在 Git 历史中查看；当前命令见[自部署指南](../resolver-deployment.md)。
 

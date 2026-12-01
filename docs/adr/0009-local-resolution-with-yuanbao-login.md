@@ -1,6 +1,6 @@
 # ADR 0009: Resolve share links locally with a per-user Yuanbao login
 
-Status: Accepted and implemented (2026-11-30). Supersedes [ADR 0003](0003-resolver-ownership.md), [ADR 0004](0004-self-deployed-browser-login.md) and [ADR 0005](0005-manual-wechat-cookie-maintenance.md).
+Status: Accepted and implemented (2026-11-30). Replaces the retired remote-resolver and server-side Yuanbao login decisions (previously ADRs 0003–0005, preserved in Git history).
 
 ## Decision
 
@@ -47,6 +47,12 @@ Test the login flow with a real Chromium against local fixture pages that imitat
 The agent uses the host's interface information to show the PNG in desktop chat or the character QR in a terminal. When the host does not identify the interface, the agent opens a user-visible local terminal if available. This terminal displays the current QR for the same login identifier, updates when the code refreshes, and closes when the login ends. If a visible local terminal is unavailable, the agent tries the PNG in the current conversation and reports if the code cannot be shown.
 
 The agent starts the login, waits for the result, and resumes the original link after success. The user scans the code and confirms on the phone. On Windows, the background worker continues after the start command returns and runs without a console window. Only the QR display fallback opens a visible terminal. Verify first login on a clean Windows installation with default firewall settings, where scanning and phone confirmation are the only user actions.
+
+## Considered Options
+
+- **Maintainer-hosted default and self-deployed HTTP resolver (formerly ADR 0003)**: dropped because it introduced a shared quota, a plaintext public HTTP hop, a redistributed access key, and maintainer Cookie upkeep.
+- **Automated server-side QQ password login with QQ Mail notifications (formerly ADR 0004)**: dropped because cloud QQ logins triggered verification challenges and failed cloud acceptance.
+- **Manual SSH WeChat QR Cookie maintenance on a self-deployed Linux server (formerly ADR 0005)**: dropped once link resolution moved onto the user's machine with per-user Yuanbao login.
 
 ## Trade-offs
 

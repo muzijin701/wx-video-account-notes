@@ -19,11 +19,11 @@ These checks use real accounts, downloads and models. Offline tests are document
 8. Check PNG in desktop chat and characters in a terminal. For a host with an unknown interface, verify that the local QR window follows a refresh and closes after login. Verify PNG fallback where the remote host cannot open a local window. In every case the agent runs the login commands.
 9. On a clean Windows desktop with default firewall settings, verify the first login produces neither a blank Python window nor a firewall permission prompt. Confirm that the login survives between tool calls and the agent resumes the original link after scanning.
 
-## Windows and Codex acceptance (2026-11-30)
+## Cross-platform acceptance (2026-11-30 – 2026-12-01)
 
-On Windows x64, a fresh isolated Skill copy completed bootstrap and downloaded its private Chromium on first login. Codex displayed the real WeChat QR; a phone scan produced `LOGIN_OK` in a separate wait command. A subsequent real video share-link run reused the saved login without a running private Chromium, downloaded the video, and produced an offline archive and note materials reporting successful download, OCR and ASR. The generated final Markdown note was not evaluated. No login state or response contents were recorded here.
+Windows x64, macOS Intel x64, and Linux x64 have all passed real manual acceptance. On Windows x64, a fresh isolated Skill copy completed bootstrap and downloaded its private Chromium on first login; Codex displayed the real WeChat QR, a phone scan produced `LOGIN_OK` in a separate wait command, and a subsequent real video share-link run reused the saved login without a running private Chromium, downloaded the video, and produced an offline archive and note materials reporting successful download, OCR and ASR. macOS Intel x64 and Linux x64 subsequently completed real manual acceptance as well. The generated final Markdown note quality, additional Agent hosts not explicitly listed here, and live login expiry / QR refresh remain unrecorded as separate cases. No login state or response contents were recorded here.
 
-Codex's PowerShell tool reported a generic exit code 1 for a process that exited 20; the Skill therefore follows the printed login markers. macOS, Linux, other agent hosts, real login expiry and QR refresh remain unverified by this run.
+Codex's PowerShell tool reported a generic exit code 1 for a process that exited 20; the Skill therefore follows the printed login markers.
 
 ## Historical records
 

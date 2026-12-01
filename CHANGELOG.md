@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Resolve share links locally using the user's Yuanbao login instead of a remote resolver. Start a private headless Chromium on demand for WeChat QR login and reuse saved login state for later requests.
 - Remove the server distribution and document the new login and cross-platform acceptance checks. The previous implementation remains on the `muzijin701/remote-resolver-legacy` branch.
+- Report OCR status accurately when a video post includes attached images (`picInfo`), recording attached-image OCR errors under `status.ocr` instead of `status.download`.
+- Clean up `GLOSSARY.md` and `docs/adr/` by removing retired terms and superseded ADRs (0003–0005, now summarized in ADR 0009).
 
 ## 0.2.6
 

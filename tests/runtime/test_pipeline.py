@@ -96,6 +96,93 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual(pipeline.main(["--skill-root", temp, "--share-url", "link", "--output-dir", temp]), 0)
             material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
             self.assertEqual(material["ocr_lines"], ["图片文字"])
+            self.assertEqual(material["status"]["ocr"], "成功")
+            self.assertEqual(material["status"]["download"], "成功")
+
+    def test_video_empty_ocr_with_attached_image_ocr_marks_ocr_success(self):
+        with tempfile.TemporaryDirectory() as temp:
+            resolved = {"title": "动态", "media_type": "video", "video_url": "video", "image_urls": ["image"], "cover_url": "", "bgm_urls": [], "raw_text": "{}"}
+            def download(url, destination, *, kind):
+                path = destination.with_suffix(".mp4" if kind == "video" else ".png")
+                path.write_bytes(b"media")
+                return path
+            def ocr(paths, *, frames_are_subtitle_crops):
+                return "" if frames_are_subtitle_crops else "配图文字"
+            with (patch("runtime.pipeline.resolve_share_link", return_value=resolved), patch("runtime.pipeline.download_file", side_effect=download),
+                  patch("runtime.pipeline.find_ffmpeg_tools", return_value=(Path("ffmpeg"), Path("ffprobe"))),
+                  patch("runtime.pipeline.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="h264")),
+                  patch("runtime.pipeline.extract_ocr_frames", return_value=[Path("frame.jpg")]), patch("runtime.pipeline.extract_visual_frames", return_value=[]),
+                  patch("runtime.pipeline.extract_audio", return_value=Path("audio.wav")), patch("runtime.pipeline.run_ocr", side_effect=ocr),
+                  patch("runtime.pipeline.resolve_asr_model_dir", return_value=Path("model")), patch("runtime.pipeline.run_asr", return_value="转写内容")):
+                self.assertEqual(pipeline.main(["--skill-root", temp, "--share-url", "link", "--output-dir", temp]), 0)
+            material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
+            self.assertEqual(material["ocr_lines"], ["配图文字"])
+            self.assertEqual(material["status"]["ocr"], "成功")
+            self.assertEqual(material["status"]["download"], "成功")
+
+    def test_video_ocr_succeeds_while_attached_image_ocr_fails_reports_in_ocr_status(self):
+        with tempfile.TemporaryDirectory() as temp:
+            resolved = {"title": "动态", "media_type": "video", "video_url": "video", "image_urls": ["image"], "cover_url": "", "bgm_urls": [], "raw_text": "{}"}
+            def download(url, destination, *, kind):
+                path = destination.with_suffix(".mp4" if kind == "video" else ".png")
+                path.write_bytes(b"media")
+                return path
+            def ocr(paths, *, frames_are_subtitle_crops):
+                if frames_are_subtitle_crops:
+                    return "视频字幕"
+                raise RuntimeError("image ocr broken")
+            with (patch("runtime.pipeline.resolve_share_link", return_value=resolved), patch("runtime.pipeline.download_file", side_effect=download),
+                  patch("runtime.pipeline.find_ffmpeg_tools", return_value=(Path("ffmpeg"), Path("ffprobe"))),
+                  patch("runtime.pipeline.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="h264")),
+                  patch("runtime.pipeline.extract_ocr_frames", return_value=[Path("frame.jpg")]), patch("runtime.pipeline.extract_visual_frames", return_value=[]),
+                  patch("runtime.pipeline.extract_audio", return_value=Path("audio.wav")), patch("runtime.pipeline.run_ocr", side_effect=ocr),
+                  patch("runtime.pipeline.resolve_asr_model_dir", return_value=Path("model")), patch("runtime.pipeline.run_asr", return_value="转写内容")):
+                self.assertEqual(pipeline.main(["--skill-root", temp, "--share-url", "link", "--output-dir", temp]), 0)
+            material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
+            self.assertEqual(material["ocr_lines"], ["视频字幕"])
+            self.assertEqual(material["status"]["ocr"], "正文配图 OCR 失败")
+            self.assertEqual(material["status"]["download"], "成功")
+
+    def test_video_ocr_fails_while_attached_image_ocr_succeeds_keeps_image_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            resolved = {"title": "动态", "media_type": "video", "video_url": "video", "image_urls": ["image"], "cover_url": "", "bgm_urls": [], "raw_text": "{}"}
+            def download(url, destination, *, kind):
+                path = destination.with_suffix(".mp4" if kind == "video" else ".png")
+                path.write_bytes(b"media")
+                return path
+            def ocr(paths, *, frames_are_subtitle_crops):
+                if frames_are_subtitle_crops:
+                    raise RuntimeError("视频 OCR 异常")
+                return "配图文字"
+            with (patch("runtime.pipeline.resolve_share_link", return_value=resolved), patch("runtime.pipeline.download_file", side_effect=download),
+                  patch("runtime.pipeline.find_ffmpeg_tools", return_value=(Path("ffmpeg"), Path("ffprobe"))),
+                  patch("runtime.pipeline.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="h264")),
+                  patch("runtime.pipeline.extract_ocr_frames", return_value=[Path("frame.jpg")]), patch("runtime.pipeline.extract_visual_frames", return_value=[]),
+                  patch("runtime.pipeline.extract_audio", return_value=Path("audio.wav")), patch("runtime.pipeline.run_ocr", side_effect=ocr),
+                  patch("runtime.pipeline.resolve_asr_model_dir", return_value=Path("model")), patch("runtime.pipeline.run_asr", return_value="转写内容")):
+                self.assertEqual(pipeline.main(["--skill-root", temp, "--share-url", "link", "--output-dir", temp]), 0)
+            material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
+            self.assertEqual(material["ocr_lines"], ["配图文字"])
+            self.assertEqual(material["status"]["ocr"], "视频 OCR 异常")
+            self.assertEqual(material["status"]["download"], "成功")
+
+    def test_video_and_attached_images_both_empty_ocr_reports_no_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            resolved = {"title": "动态", "media_type": "video", "video_url": "video", "image_urls": ["image"], "cover_url": "", "bgm_urls": [], "raw_text": "{}"}
+            def download(url, destination, *, kind):
+                path = destination.with_suffix(".mp4" if kind == "video" else ".png")
+                path.write_bytes(b"media")
+                return path
+            with (patch("runtime.pipeline.resolve_share_link", return_value=resolved), patch("runtime.pipeline.download_file", side_effect=download),
+                  patch("runtime.pipeline.find_ffmpeg_tools", return_value=(Path("ffmpeg"), Path("ffprobe"))),
+                  patch("runtime.pipeline.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="h264")),
+                  patch("runtime.pipeline.extract_ocr_frames", return_value=[Path("frame.jpg")]), patch("runtime.pipeline.extract_visual_frames", return_value=[]),
+                  patch("runtime.pipeline.extract_audio", return_value=Path("audio.wav")), patch("runtime.pipeline.run_ocr", return_value=""),
+                  patch("runtime.pipeline.resolve_asr_model_dir", return_value=Path("model")), patch("runtime.pipeline.run_asr", return_value="转写内容")):
+                self.assertEqual(pipeline.main(["--skill-root", temp, "--share-url", "link", "--output-dir", temp]), 0)
+            material = json.loads((Path(temp) / "动态" / "note_materials.json").read_text(encoding="utf-8"))
+            self.assertEqual(material["ocr_lines"], [])
+            self.assertEqual(material["status"]["ocr"], "OCR produced no text")
             self.assertEqual(material["status"]["download"], "成功")
 
     def test_login_required_starts_login_without_creating_output(self):

@@ -124,17 +124,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     is_video = resolved.get("media_type", "video") == "video"
     visual_frame_paths = list(image_paths)
-    ocr_frame_paths = list(image_paths)
-    ocr_error = ""
+    ocr_frame_paths: list[Path] = []
+    video_ocr_error = ""
     audio_error = "图文动态无音频" if not is_video else "视频下载失败"
     if is_video and video_path:
         try:
             ocr_frame_paths = extract_ocr_frames(ffmpeg_path, ffprobe_path, video_path, output_dir / "ocr_frames")
         except Exception as exc:
-            ocr_error = str(exc)
+            video_ocr_error = str(exc)
         try:
             visual_frame_paths = extract_visual_frames(ffmpeg_path, ffprobe_path, video_path, output_dir / "frames") + image_paths
-        except Exception as exc:
+        except Exception:
             errors.append("视频参考帧提取失败")
         try:
             audio_path = extract_audio(ffmpeg_path, video_path, output_dir / "audio")
@@ -142,24 +142,45 @@ def main(argv: Sequence[str] | None = None) -> int:
         except Exception as exc:
             audio_error = str(exc)
     elif is_video:
-        ocr_error = "视频下载失败"
+        video_ocr_error = "视频下载失败"
 
-    ocr_text = ""
-    if ocr_frame_paths and not ocr_error:
-        try:
-            ocr_text = run_ocr(ocr_frame_paths, frames_are_subtitle_crops=is_video and bool(video_path))
-            if not ocr_text.strip():
-                ocr_error = "OCR produced no text"
-        except Exception as exc:
-            ocr_error = str(exc)
-    elif not ocr_error:
+    ocr_parts: list[str] = []
+    ocr_errors: list[str] = [video_ocr_error] if video_ocr_error else []
+    if is_video:
+        if ocr_frame_paths and not video_ocr_error:
+            try:
+                text = run_ocr(ocr_frame_paths, frames_are_subtitle_crops=True)
+                if text.strip():
+                    ocr_parts.append(text)
+            except Exception as exc:
+                ocr_errors.append(str(exc))
+        if image_paths:
+            try:
+                text = run_ocr(image_paths, frames_are_subtitle_crops=False)
+                if text.strip():
+                    ocr_parts.append(text)
+            except Exception:
+                ocr_errors.append("正文配图 OCR 失败")
+        has_any_ocr_input = bool(ocr_frame_paths) or bool(image_paths)
+    else:
+        if image_paths:
+            try:
+                text = run_ocr(image_paths, frames_are_subtitle_crops=False)
+                if text.strip():
+                    ocr_parts.append(text)
+            except Exception as exc:
+                ocr_errors.append(str(exc))
+        has_any_ocr_input = bool(image_paths)
+
+    ocr_text = "\n".join(ocr_parts)
+    if ocr_errors:
+        ocr_error = "; ".join(ocr_errors)
+    elif ocr_text.strip():
+        ocr_error = ""
+    elif not has_any_ocr_input:
         ocr_error = "没有可用图片"
-    if is_video and image_paths:
-        try:
-            image_text = run_ocr(image_paths, frames_are_subtitle_crops=False)
-            ocr_text = "\n".join(text for text in (ocr_text, image_text) if text)
-        except Exception:
-            errors.append("正文配图 OCR 失败")
+    else:
+        ocr_error = "OCR produced no text"
     asr_text = ""
     if not audio_error:
         try:

@@ -2,7 +2,7 @@
 
 日期：2026-10-21。分支：`codex/explore-qq-yuanbao-login`（已合入 `main` 并删除；历史见 `muzijin701/remote-resolver-legacy` 和 `main` 提交历史）。
 
-状态：用户已选定 Playwright/Chromium 微信扫码方案，手动维护与安装流程已改造，并通过隔离服务器的真实扫码、完整解析和 Cookie 复用检查；尚未部署生产。当前设计见 [ADR 0005](../adr/0005-manual-wechat-cookie-maintenance.md)。[ADR 0004](../adr/0004-self-deployed-browser-login.md) 与 [QQ 登录实验](yuanbao-qq-login.md) 中的定时密码登录和邮件告警属于历史方案。
+状态：该服务器手动扫码方案已被 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md) 取代（原 ADR 0005 与 ADR 0004 保存在 Git 历史中）。下文记录当时的 Playwright/Chromium 微信扫码改造及隔离服务器真实扫码、完整解析和 Cookie 复用检查；[QQ 登录实验](yuanbao-qq-login.md) 中的定时密码登录和邮件告警同属历史方案。
 
 ## 交付范围确认（2026-10-21）
 

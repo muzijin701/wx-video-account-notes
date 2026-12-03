@@ -61,7 +61,14 @@ class DocsLayoutTests(unittest.TestCase):
                 self.assertIn("https://github.com/muzijin701/agent-plugin-marketplace", instructions)
                 self.assertLess(instructions.index("skills add "), instructions.index("agent-plugin-marketplace"))
                 self.assertIn("skills update wx-video-account-notes -g", instructions)
-                self.assertNotIn("plugin marketplace add ", instructions)
+                for cli, action, suffix in (
+                    ("codex", "add", "@agent-plugin-marketplace"),
+                    ("claude", "install", "@agent-plugin-marketplace"),
+                    ("copilot", "install", "@agent-plugin-marketplace"),
+                    ("grok", "install", ""),
+                ):
+                    self.assertIn(f"`{cli} plugin marketplace add muzijin701/agent-plugin-marketplace`", instructions)
+                    self.assertIn(f"`{cli} plugin {action} wx-video-account-notes{suffix}`", instructions)
                 self.assertIn("agy plugin install https://github.com/muzijin701/wx-video-account-notes", instructions)
                 self.assertIn("macOS 14", instructions)
                 self.assertNotIn("resolver-deployment.md", instructions)

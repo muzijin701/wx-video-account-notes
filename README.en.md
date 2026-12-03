@@ -8,7 +8,11 @@ Turn a WeChat Channels share link into downloaded videos or images, offline arch
 
 ## Install and update
 
-Pick one installation method per host. **Standalone Skill via `skills` CLI is recommended.** With Node.js and npm available, run the following and select your Agent:
+Pick one installation method per host.
+
+### Option 1: Standalone Skill via `skills` CLI (recommended)
+
+With Node.js and npm available, run the following and select your Agent:
 
 ```sh
 npm install -g skills
@@ -17,7 +21,18 @@ skills add https://github.com/muzijin701/wx-video-account-notes.git -g
 
 To update, run `skills update wx-video-account-notes -g`. If you use cc-switch, add the same URL on its Skills page.
 
-For a native plugin, follow the [public marketplace instructions](https://github.com/muzijin701/agent-plugin-marketplace/blob/main/README.en.md#install) and select `wx-video-account-notes`. For Antigravity direct install, run `agy plugin install https://github.com/muzijin701/wx-video-account-notes`.
+### Option 2: Install as a native plugin
+
+First add the [public marketplace](https://github.com/muzijin701/agent-plugin-marketplace), then install the plugin using your host's commands:
+
+| Client | Add the marketplace | Install a plugin |
+| --- | --- | --- |
+| Codex CLI | `codex plugin marketplace add muzijin701/agent-plugin-marketplace` | `codex plugin add wx-video-account-notes@agent-plugin-marketplace` |
+| Claude Code | `claude plugin marketplace add muzijin701/agent-plugin-marketplace` | `claude plugin install wx-video-account-notes@agent-plugin-marketplace` |
+| GitHub Copilot CLI | `copilot plugin marketplace add muzijin701/agent-plugin-marketplace` | `copilot plugin install wx-video-account-notes@agent-plugin-marketplace` |
+| Grok Build | `grok plugin marketplace add muzijin701/agent-plugin-marketplace` | `grok plugin install wx-video-account-notes` |
+
+In Codex desktop, you can also add the marketplace from the Plugins Directory. In Antigravity, install directly with `agy plugin install https://github.com/muzijin701/wx-video-account-notes`.
 
 After installing or updating, open a new session. When migrating from the old market `wx-video-account-notes-dev`, verify the new installation before disabling the old one.
 

@@ -4,61 +4,24 @@ Turn a WeChat Channels share link into downloaded videos or images, offline arch
 
 [简体中文](README.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
 
-## See it in action
+**Supported platforms:** Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
 
-![Sending a WeChat Channels share link in Codex and generating a Markdown note](docs/images/使用过程.png)
+## Install and update
 
-![Locally saved video, Markdown notes, reference frames, and OCR/ASR note materials](docs/images/产物.png)
-
-In this example, OCR succeeded while ASR found no speech; the final note flags any missing or uncertain parts.
-
-## Get started
-
-- **Supported platforms**: Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
-- **Local resolution with WeChat QR login**: When prompted, scan the QR code shown by the agent and confirm on your phone. The agent retries recoverable failures up to three times and reuses saved login state. Link resolution and media processing run locally.
-- **First run and on-demand browser**: The launcher prefers a compatible uv already on your machine. That uv reuses an installed CPython 3.13 or obtains a shared copy. The fallback uses a private uv and Python. Each Skill installation has its own dependencies, FFmpeg, and recognition models. The first QR login downloads Chromium on demand.
-
-### 1. Install and update
-
-Pick one installation method per host (`skills` CLI is recommended for most users).
-
-#### Option 1: Using the `skills` CLI (recommended)
-
-Run the command below and select your host (Codex, Claude Code, Antigravity, Grok Build, or GitHub Copilot CLI):
+Pick one installation method per host. **Standalone Skill via `skills` CLI is recommended.** With Node.js and npm available, run the following and select your Agent:
 
 ```sh
 npm install -g skills
 skills add https://github.com/muzijin701/wx-video-account-notes.git -g
 ```
 
-Update later:
+To update, run `skills update wx-video-account-notes -g`. If you use cc-switch, add the same URL on its Skills page.
 
-```sh
-skills update wx-video-account-notes -g
-```
+For a native plugin, follow the [public marketplace instructions](https://github.com/muzijin701/agent-plugin-marketplace/blob/main/README.en.md#install) and select `wx-video-account-notes`. For Antigravity direct install, run `agy plugin install https://github.com/muzijin701/wx-video-account-notes`.
 
-If you use `cc-switch`, add `https://github.com/muzijin701/wx-video-account-notes.git` directly.
+After installing or updating, open a new session. When migrating from the old market `wx-video-account-notes-dev`, verify the new installation before disabling the old one.
 
-#### Option 2: Native plugin CLI commands
-
-Use the commands below to add the [public marketplace](https://github.com/muzijin701/agent-plugin-marketplace) and install the plugin. Codex desktop can also add the marketplace in the Plugins Directory.
-
-| Client | Add the marketplace | Install the plugin |
-| --- | --- | --- |
-| Codex CLI | `codex plugin marketplace add muzijin701/agent-plugin-marketplace` | `codex plugin add wx-video-account-notes@agent-plugin-marketplace` |
-| Claude Code | `claude plugin marketplace add muzijin701/agent-plugin-marketplace` | `claude plugin install wx-video-account-notes@agent-plugin-marketplace` |
-| Grok Build | `grok plugin marketplace add muzijin701/agent-plugin-marketplace` | `grok plugin install wx-video-account-notes` |
-| GitHub Copilot CLI | `copilot plugin marketplace add muzijin701/agent-plugin-marketplace` | `copilot plugin install wx-video-account-notes@agent-plugin-marketplace` |
-
-When migrating, verify the Skill in the new installation before disabling the copy from `wx-video-account-notes-dev`. Open a new session after installing or updating.
-
-Antigravity can install directly from GitHub.
-
-```sh
-agy plugin install https://github.com/muzijin701/wx-video-account-notes
-```
-
-### 2. Send a share link to generate notes
+## How to use
 
 To prevent accidental triggers during normal chat, this Skill is **explicit-invocation only**. Select it explicitly before sending your link:
 
@@ -75,63 +38,20 @@ https://weixin.qq.com/sph/your_share_id_here
 
 To save into a specific folder, just mention it in your message (for example, “Save this note under `D:\notes\wx`”).
 
-## Output files
+Each run saves a Markdown note, any downloaded video or images, and an offline viewer (`index.html`) in a new subfolder. Existing notes stay untouched. Failed downloads or uncertain OCR/ASR are flagged without discarding successful results.
 
-Each run creates a new subfolder under the output directory so existing notes are never overwritten:
+### See it in action
 
-```text
-<output-dir>/<slug>[_N]/
-  <slug>.mp4 / .mov        # downloaded video (when available)
-  images/                  # original images for image posts (when available)
-  cover.*                  # cover image (when available)
-  background_music.*       # background music (when available)
-  index.html               # offline archive viewer and error details
-  note_materials.json      # structured materials for the agent
-  raw.json                 # raw resolution data
-  ocr.txt / asr.txt        # extracted on-screen text and speech transcript
-  ocr_frames/ frames/ audio/
-  <slug>.md                # final Markdown note
-```
+![Sending a WeChat Channels share link in Codex and generating a Markdown note](docs/images/使用过程.png)
 
-If an individual media file fails to download, everything else and the offline archive are still preserved and the failure is recorded.
+![Locally saved video, Markdown notes, reference frames, and OCR/ASR note materials](docs/images/产物.png)
 
-## Notes and limitations
+In this example, OCR succeeded while ASR found no speech; the final note flags any missing or uncertain parts.
 
-- **Local processing and network access.** The Skill resolves share links and downloads media from your computer. Resolution connects to Yuanbao and WeChat Channels over the internet and requires no self-hosted resolver. OCR, speech transcription (CPU `faster-whisper tiny`), and note writing run locally without a GPU.
-- **Portable runtime state**: The Yuanbao login state and on-demand Chromium live inside the Skill's `.runtime/<os>-<arch>/` (`login/` and `browsers/`). Updating or uninstalling the plugin removes them, after which a new WeChat scan is required.
-- **Unsupported setups**: ARM64 (such as Apple Silicon Macs), GPU acceleration, and offline first-time setup are not supported. On Linux, if Chromium system libraries are missing, the command reports what is missing instead of running `sudo` automatically.
+## What to know
 
-## Development
+- When prompted, scan the WeChat QR code and confirm on your phone. Updating or uninstalling can remove the saved sign-in and browser from the Skill's private runtime. If prompted again, rescan.
+- The first run needs internet to set up dependencies on demand. Link resolution connects to Yuanbao and WeChat Channels; OCR and speech recognition run locally on CPU. No separate resolver is required.
+- ARM64, GPU acceleration, and offline first-time setup are not supported. On Linux, install any missing Chromium system libraries when prompted.
 
-Run the unit test suite from the repository root:
-
-```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
-```
-
-To require the real Chromium login tests, set the browser directory from the repository root. On Windows PowerShell, run the following commands.
-
-```powershell
-$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location).Path '.runtime/client/browsers'
-$env:WX_REQUIRE_BROWSER_TESTS = '1'
-```
-
-On macOS and Linux, run the following commands.
-
-```sh
-export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/client/browsers"
-export WX_REQUIRE_BROWSER_TESTS=1
-```
-
-Install Chromium in the same terminal (add `--with-deps` on Linux), then rerun the test command above.
-
-```sh
-uv run --locked --isolated --directory plugin/skills/wx-video-account-notes python -m playwright install --no-shell chromium
-```
-
-More documentation:
-
-- [Manual smoke test checklist](docs/test-cases.md) · [Skill execution guide (Chinese)](plugin/skills/wx-video-account-notes/SKILL.md)
-- [Repository map (Chinese)](docs/README.md) · [Test layout (Chinese)](tests/README.md) · [Domain glossary (Chinese)](GLOSSARY.md) · [Architecture decisions](docs/adr/) · [Resolution architecture (Chinese)](docs/research/wx-channels-architecture.md) · [Changelog](CHANGELOG.md)
-
-Read [AGENTS.md](AGENTS.md) before contributing, and use GitHub Issues for bug reports or requests. Licensed under [MIT](LICENSE).
+[Development and tests](docs/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

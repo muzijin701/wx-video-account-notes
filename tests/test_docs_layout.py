@@ -59,17 +59,9 @@ class DocsLayoutTests(unittest.TestCase):
             with self.subTest(file=filename):
                 instructions = (REPO_ROOT / filename).read_text(encoding="utf-8")
                 self.assertIn("https://github.com/muzijin701/agent-plugin-marketplace", instructions)
-                for command in (
-                    'codex plugin marketplace add muzijin701/agent-plugin-marketplace',
-                    'codex plugin add wx-video-account-notes@agent-plugin-marketplace',
-                    'claude plugin marketplace add muzijin701/agent-plugin-marketplace',
-                    'claude plugin install wx-video-account-notes@agent-plugin-marketplace',
-                    'grok plugin marketplace add muzijin701/agent-plugin-marketplace',
-                    'grok plugin install wx-video-account-notes',
-                    'copilot plugin marketplace add muzijin701/agent-plugin-marketplace',
-                    'copilot plugin install wx-video-account-notes@agent-plugin-marketplace',
-                ):
-                    self.assertIn(command, instructions)
+                self.assertLess(instructions.index("skills add "), instructions.index("agent-plugin-marketplace"))
+                self.assertIn("skills update wx-video-account-notes -g", instructions)
+                self.assertNotIn("plugin marketplace add ", instructions)
                 self.assertIn("agy plugin install https://github.com/muzijin701/wx-video-account-notes", instructions)
                 self.assertIn("macOS 14", instructions)
                 self.assertNotIn("resolver-deployment.md", instructions)

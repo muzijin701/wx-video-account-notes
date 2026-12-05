@@ -1,6 +1,6 @@
 # wx-video-account-notes
 
-Turn a WeChat Channels share link into downloaded videos or images, offline archives, OCR/ASR note materials, and a structured Markdown note written by your AI agent.
+Download WeChat Channels videos or image posts from a share link, extract on-screen text (OCR) and speech (ASR), and turn them into a Markdown note.
 
 [简体中文](README.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
 
@@ -38,7 +38,7 @@ After installing or updating, open a new session. When migrating from the old ma
 
 ## How to use
 
-To prevent accidental triggers during normal chat, this Skill is **explicit-invocation only**. Select it explicitly before sending your link:
+This Skill requires **explicit invocation**. Select it before sending your link:
 
 - **Codex**: Type `$` and select `wx-video-account-notes`
 - **Claude Code**: Use `/wx-video-account-notes` (standalone Skill) or `/wx-video-account-notes:wx-video-account-notes` (plugin)
@@ -66,7 +66,7 @@ In this example, OCR succeeded while ASR found no speech; the final note flags a
 ## What to know
 
 - When prompted, scan the WeChat QR code and confirm on your phone. Updating or uninstalling can remove the saved sign-in and browser from the Skill's private runtime. If prompted again, rescan.
-- The first run needs internet to set up dependencies on demand. Link resolution connects to Yuanbao and WeChat Channels; OCR and speech recognition run locally on CPU. No separate resolver is required.
+- The first run needs internet to set up dependencies on demand. Link resolution connects to Yuanbao and WeChat Channels; OCR and speech recognition run locally on your CPU with no external service setup required.
 - ARM64, GPU acceleration, and offline first-time setup are not supported. On Linux, install any missing Chromium system libraries when prompted.
 
 [Development and tests](docs/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

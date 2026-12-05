@@ -1,6 +1,6 @@
 # wx-video-account-notes
 
-输入微信视频号分享链接，自动下载视频或图文图片，提取画面文字（OCR）和语音字幕（ASR），并由 Agent 整理成结构化 Markdown 笔记与离线归档。
+根据微信视频号分享链接，下载视频或图文，提取画面文字（OCR）与语音字幕（ASR），由 Agent 整理为 Markdown 笔记。
 
 [English README](README.en.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
 
@@ -38,7 +38,7 @@ Codex 桌面端也可从插件目录添加市场。Antigravity 可运行 `agy pl
 
 ## 使用方法
 
-为避免平时聊天误触发，该 Skill 设为**仅显式调用**。使用前请在客户端中主动选中它：
+本 Skill 需**显式调用**，使用前请在客户端中主动选中：
 
 - **Codex**：输入 `$` 并选择 `wx-video-account-notes`
 - **Claude Code**：输入 `/wx-video-account-notes`（独立安装）或 `/wx-video-account-notes:wx-video-account-notes`（插件安装）
@@ -66,7 +66,7 @@ https://weixin.qq.com/sph/your_share_id_here
 ## 使用须知
 
 - 出现登录提示时，用微信扫码并在手机上确认。更新或卸载可能清除 Skill 私有目录中的登录态和浏览器；再次提示时重新扫码即可。
-- 首次运行会联网按需准备依赖。解析需访问元宝和微信视频号，OCR 和语音识别在本机 CPU 上运行，无需自建解析服务。
+- 首次运行会联网按需准备依赖。解析需访问元宝和微信视频号，OCR 和语音识别均在本机 CPU 上运行，无需额外配置外部服务。
 - 暂不支持 ARM64、GPU 加速和离线初次安装。Linux 如提示缺少 Chromium 系统库，请先补齐。
 
 [开发与测试](docs/README.md) · [变更日志](CHANGELOG.md) · [MIT 许可证](LICENSE)

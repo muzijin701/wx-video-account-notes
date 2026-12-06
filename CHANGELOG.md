@@ -33,7 +33,8 @@
 
 ### 安装与媒体产物
 
-- 在 Codex 之外为 Claude Code、Antigravity、Grok Build 和 GitHub Copilot CLI 增加原生插件安装，共用 `.claude-plugin/marketplace.json` 和 `plugin/plugin.json`。推荐使用 `skills` 独立安装。
+- 在 Codex 之外为 Claude Code、Antigravity、Grok Build 和 GitHub Copilot CLI 增加原生插件安装，共用 `.claude-plugin/marketplace.json` 和 `plugin/plugin.json`。继续提供 Codex 市场和 `cc-switch` 安装选项。
+- 推荐使用 `skills` CLI 安装和更新独立 Skill。（[#1](https://github.com/muzijin701/wx-video-account-notes/pull/1)，@muzijin701）
 - 将 `plugin/` 用作 Codex 插件包，客户端测试和验收材料保留在仓库开发目录内。
 - Codex 和 Claude Code 要求显式选择 Skill。
 - 分目录归档可用的视频、图片、封面与背景音乐，并生成离线页面和部分失败状态。补充已安装 Skill 的更新方法。
@@ -53,19 +54,15 @@
 - 更新 README、Skill、插件描述和示例，说明流程先下载微信视频号视频和图片，再生成笔记。
 - 将 Linux x64 解析器二进制文件纳入仓库，并说明直接从本仓部署服务端的步骤。
 - 在双语 README 中说明维护者托管的默认解析器和用户自托管选项，增加配套的客户端地址与密钥覆盖项及自托管说明。本次仅增加文档和客户端配置。
-- 增加可自托管的单路由 HTTP 解析器、客户端响应适配、带共享密钥和限流的网关，以及可选的无回显 Cookie 校验脚本。可直接编辑 Cookie 文件，解析器无需重启。在 Windows x64 完成真实公共 HTTP 链接到笔记的全流程验收。
-- 旧版 FFmpeg 每日构建被清理后，改为固定仍可获取的月度构建。
-- 将解析器程序和私有配置集中到 `/root/projects/wx-video-account-notes/`，服务日志由系统日志管理。
+- 增加可自托管的单路由 HTTP 解析器、客户端响应适配、带共享密钥和限流的网关，以及可选的无回显 Cookie 校验脚本。可直接编辑 Cookie 文件，解析器无需重启。在 Windows x64 完成真实公共 HTTP 链接到笔记的全流程验收。（[#5](https://github.com/muzijin701/wx-video-account-notes/pull/5)，@muzijin701）
+- 旧版 FFmpeg 每日构建被清理后，改为固定仍可获取的月度构建。（[#5](https://github.com/muzijin701/wx-video-account-notes/pull/5)，@muzijin701）
+- 将解析器程序和私有配置集中到 `/root/projects/wx-video-account-notes/`。（[#5](https://github.com/muzijin701/wx-video-account-notes/pull/5)，@muzijin701）
+- 服务日志由系统日志管理。
 - 新增 Windows x64、Intel macOS x64 和 Linux x64 支持，包括统一的 Python 运行时、隔离资产、SHA256 校验和三平台 CI。
 - 将 README 拆分为简洁的中英文入口。
 - 各文档采用一种主语言，并纠正全局 `skills` CLI 命令。
 
 ## v0.2.3 (2026-06-13)
-
-### 分发
-
-- 移除 Claude Code 分发元数据，保留 Codex 插件入口。
-- 将从仓库全局安装 `skills` 设为首选，同时保留 Codex 市场和 `cc-switch` 选项。
 
 ### 运行时
 

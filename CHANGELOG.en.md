@@ -33,7 +33,8 @@
 
 ### Installation and media outputs
 
-- Add native CLI plugin installation for Claude Code, Antigravity, Grok Build and GitHub Copilot CLI alongside Codex, sharing `.claude-plugin/marketplace.json` and `plugin/plugin.json`. Recommend `skills` for standalone installation.
+- Add native CLI plugin installation for Claude Code, Antigravity, Grok Build and GitHub Copilot CLI alongside Codex, sharing `.claude-plugin/marketplace.json` and `plugin/plugin.json`. Keep the Codex marketplace and `cc-switch` installation options.
+- Recommend the `skills` CLI for installing and updating the standalone Skill. ([#1](https://github.com/muzijin701/wx-video-account-notes/pull/1), @muzijin701)
 - Use `plugin/` for the Codex package and keep client tests and acceptance materials in the repository's development tree.
 - Require explicit Skill selection in Codex and Claude Code.
 - Archive available videos, images, covers, and background music in separate directories with an offline page and partial-failure status. Document how to update the installed Skill.
@@ -53,19 +54,15 @@
 - Updated the README, Skill, plugin descriptions, and examples to state that the workflow downloads WeChat Channels videos and images before producing notes.
 - Include the Linux x64 resolver binary in the repository and document direct server-side deployment from this repository.
 - Made the maintainer-hosted default and optional user-hosted resolver visible in both READMEs; added paired client endpoint/key overrides and self-hosting instructions without changing the live server.
-- Added the self-hosted single-route HTTP resolver, client response adaptation, shared-key/rate-limit gateway, and optional no-echo Cookie validation script; the Cookie file can also be edited directly without restarting the resolver. Completed a real public-HTTP link-to-note acceptance run on Windows x64.
-- Pinned FFmpeg to a retained monthly build after the previous daily release was pruned.
-- Consolidated resolver programs and private configuration under `/root/projects/wx-video-account-notes/`, with service logs in the system journal.
+- Added the self-hosted single-route HTTP resolver, client response adaptation, shared-key/rate-limit gateway, and optional no-echo Cookie validation script. The Cookie file can also be edited directly without restarting the resolver. Completed a real public-HTTP link-to-note acceptance run on Windows x64. ([#5](https://github.com/muzijin701/wx-video-account-notes/pull/5), @muzijin701)
+- Pinned FFmpeg to a retained monthly build after the previous daily release was pruned. ([#5](https://github.com/muzijin701/wx-video-account-notes/pull/5), @muzijin701)
+- Consolidated resolver programs and private configuration under `/root/projects/wx-video-account-notes/`. ([#5](https://github.com/muzijin701/wx-video-account-notes/pull/5), @muzijin701)
+- Service logs are managed by the system journal.
 - Added Windows x64, Intel macOS x64, and Linux x64 support with a canonical Python runtime, isolated assets, SHA256 checks, and three-platform CI.
 - Split the README into concise Chinese and English entry points.
 - Updated documentation to use one primary language per file and corrected the global `skills` CLI command.
 
 ## v0.2.3 (2026-06-13)
-
-### Distribution
-
-- Removed Claude Code distribution metadata and kept the Codex plugin entry point.
-- Made repository-level global `skills` installation the primary installation path while retaining Codex marketplace and `cc-switch` options.
 
 ### Runtime
 

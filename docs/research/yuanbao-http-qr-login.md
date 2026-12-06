@@ -1,5 +1,7 @@
 # 元宝纯 HTTP 扫码登录对照
 
+[English](yuanbao-http-qr-login.en.md)
+
 日期：2026-10-21。分支：`codex/explore-qq-yuanbao-login`（已合入 `main` 并删除；历史见 `muzijin701/remote-resolver-legacy` 和 `main` 提交历史）。
 
 **结论：QQ 与微信的二维码获取、手机确认和 OAuth 回跳均可通过纯 HTTP 完成；本轮两条路径都在元宝换取登录态时收到 `57002 / waterProof` 额外安全验证要求，未取得通过验收的元宝 Cookie。** 这不是完整登录成功，也不能据此断言所有环境下纯 HTTP 永远不可用。

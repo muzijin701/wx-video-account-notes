@@ -1,5 +1,7 @@
 # wx-video-account-notes 领域术语
 
+[English](GLOSSARY.en.md)
+
 本项目从微信视频号分享链接下载视频或图文图片，提取可供 agent 整理的结构化笔记材料。实现选择记录在 ADR 中。
 
 ## 分发

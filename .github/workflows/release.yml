@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag (e.g. v0.3.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ inputs.tag || github.ref_name }}"
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check tag format
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a version tag in vX.Y.Z format." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.11.25
+      - run: uv python install 3.13.14
+      - name: Verify plugin and runtime versions
+        run: uv run --no-project --python 3.13.14 python -X utf8 -B scripts/extract_release_notes.py "$RELEASE_TAG" --check-version
+      - name: Prepare the locked test environment
+        working-directory: plugin/skills/wx-video-account-notes
+        run: uv sync --locked --python 3.13.14
+      - name: Run offline tests
+        working-directory: plugin/skills/wx-video-account-notes
+        run: uv run --locked --offline python -X utf8 -B -m unittest discover -s ../../../tests -t ../../..
+      - name: Extract bilingual release notes
+        run: uv run --no-project --offline --python 3.13.14 python -X utf8 -B scripts/extract_release_notes.py "$RELEASE_TAG" > release-notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes-${{ env.RELEASE_TAG }}
+          path: release-notes.md
+          if-no-files-found: error
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes-${{ env.RELEASE_TAG }}
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$RELEASE_TAG" --verify-tag --title "wx-video-account-notes $RELEASE_TAG" --notes-file release-notes.md

@@ -1,5 +1,7 @@
 # `wx_channels_download` 分享链接解析实现调查
 
+[English](wx-channels-upstream.en.md)
+
 查阅日期：2026-09-29。上游 `main` 快照：[`124f044235bc706fe796c043a14ff442a150ae5d`](https://github.com/ltaoo/wx_channels_download/tree/124f044235bc706fe796c043a14ff442a150ae5d)（提交日期 2026-09-15）。以下源码链接固定到该提交；腾讯的两个接口属于上游使用的非公开 Web 接口，行为可能变化。
 
 > 历史调查：文中本项目服务端和部署说明记录的是旧方案。当前方案使用本机元宝登录态，见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)；旧服务端文件和部署指南保留在 `muzijin701/remote-resolver-legacy` 分支。
@@ -25,6 +27,6 @@
 
 另一条尚未选择的路径是上游 `wx_video_download deploy sph`：它需要 Cloudflare 账号 ID、部署 API Token、元宝 Web Cookie 和独立的 `sphCredential`，并把后两者传为 Worker 环境绑定。它同样需要维护 Cookie，并承担腾讯非公开接口变更的风险。上游明确提示仅供本人使用，公开提供给他人有元宝账号受限风险。[部署配置与提示](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/docs/cli/deploy.md#L128-L169)、[部署绑定](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/internal/workers/sph/deploy.go#L70-L112)、[必填检查](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/internal/workers/sph/deploy.go#L154-L180)
 
-旧方案复用 [Go 两步解析](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/pkg/scraper/wxchannels/yuanbao.go#L104-L247)，每次读取服务器 Cookie；缺失返回 `LOGIN_REQUIRED`，不退回视频号客户端路径。公网网关仅转发解析路由、认证并限流。职责见原 ADR 0003（见 Git 历史；现行本机解析方案见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)），历史验收见[记录](../test-cases.md#record)。
+旧方案复用 [Go 两步解析](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/pkg/scraper/wxchannels/yuanbao.go#L104-L247)，每次读取服务器 Cookie；缺失返回 `LOGIN_REQUIRED`，不退回视频号客户端路径。公网网关仅转发解析路由、认证并限流。职责见原 ADR 0003（见 Git 历史；现行本机解析方案见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)），历史验收见[记录](../test-cases.md#验收日志)。
 
 安全备注：上游当前 Worker 源码会记录 `generalToken` 和 `exportId` 到日志；自建服务也应检查日志并限制其访问和保留。共用访问凭证按规格放进分发的 Skill，因而不具备保密性；公网 HTTP 也不提供传输保密性。元宝 Cookie 仍须只保存在服务器。现有 `pipeline.py` 会把完整解析响应写入 `raw.json`，其中可能有带令牌的媒体地址；这些产物和原始响应不应进入仓库或公开日志。[上游日志语句](https://github.com/ltaoo/wx_channels_download/blob/124f044235bc706fe796c043a14ff442a150ae5d/internal/workers/sph/worker.js#L318-L335)、[本地写入](../../plugin/skills/wx-video-account-notes/runtime/pipeline.py)

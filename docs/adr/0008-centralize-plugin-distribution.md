@@ -1,5 +1,7 @@
 # ADR 0008 · 通过公共插件市场分发插件包
 
+[English](0008-centralize-plugin-distribution.en.md)
+
 Status: Accepted (2026-11-30). [公共插件市场](https://github.com/muzijin701/agent-plugin-marketplace)已上线。维护者已确认 Grok Build 的公共市场安装和 Codex 桌面端的显示验收。
 
 [ADR 0006](0006-client-plugin-package-boundary.md) 以 `plugin/` 作为安装包边界。[ADR 0007](0007-cross-agent-plugin-distribution.md) 使用源码仓库的市场索引分发。两个插件项目各自维护市场时，用户需要分别添加来源。将本仓库根目录作为插件包试装时，Codex CLI 会把独立部署的 `server/`、文档和测试一并带入缓存，约 14.86 MiB。

@@ -1,5 +1,6 @@
 interface:
   display_name: "微信视频号笔记"
   short_description: "下载微信视频号动态并整理 OCR、ASR 和 Markdown 笔记"
+  default_prompt: "使用 $wx-video-account-notes 下载微信视频号分享链接并整理成 Markdown 笔记。"
 policy:
   allow_implicit_invocation: false

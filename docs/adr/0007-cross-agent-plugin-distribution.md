@@ -1,9 +1,11 @@
-# ADR 0007: Distribute one client Skill across Agent hosts
+# ADR 0007：跨 Agent 宿主分发单一客户端 Skill
 
-Status: Accepted (2026-11-18). [ADR 0008](0008-centralize-plugin-distribution.md) updates the Marketplace ownership and migration path.
+[English](0007-cross-agent-plugin-distribution.en.md)
 
-The [client plugin package boundary](0006-client-plugin-package-boundary.md) keeps the separately deployed resolver, repository tests and development documentation outside the installed plugin. Keep a single client Skill and runtime under `plugin/skills/wx-video-account-notes/` for all distribution channels.
+状态：已采纳（2026-11-18）。[ADR 0008](0008-centralize-plugin-distribution.md) 更新了市场归属与迁移路径。
 
-Recommend the `skills` CLI for standalone Skill installation. Maintain native CLI plugin installation entry points for Codex, Claude Code, Antigravity, Grok Build and GitHub Copilot CLI. Share one repository-level Marketplace index at `.claude-plugin/marketplace.json` pointing to `./plugin` for Claude Code, Codex, Grok Build and Copilot CLI, while Antigravity installs `./plugin` directly from the repository URL. Inside `plugin/`, Codex, Antigravity, Grok Build and Copilot CLI share the Agent Plugins 1.0 manifest (`plugin/plugin.json`, with Codex presentation metadata under `extensions.com.openai`), and Claude Code uses `plugin/.claude-plugin/plugin.json`. All distribution channels deliver the same client package. Preserve explicit-only Skill invocation and the existing Codex installation identifiers.
+[客户端插件包边界](0006-client-plugin-package-boundary.md)将独立部署的解析服务、仓库测试和开发文档排除在安装后的插件之外。所有分发渠道共用位于 `plugin/skills/wx-video-account-notes/` 下的同一份客户端 Skill 和运行时。
 
-Check the Marketplace index and package manifests in the repository test suite. Local client installation checks cover Codex, Claude Code and Antigravity; the maintainer can verify Grok Build and Copilot CLI on the intended client versions.
+推荐通过 `skills` CLI 进行独立 Skill 安装。同时为 Codex、Claude Code、Antigravity、Grok Build 和 GitHub Copilot CLI 维护宿主原生 CLI 插件安装入口。Claude Code、Codex、Grok Build 和 Copilot CLI 共用位于 `.claude-plugin/marketplace.json`、指向 `./plugin` 的仓库级市场索引，Antigravity 则直接从仓库 URL 安装 `./plugin`。在 `plugin/` 内，Codex、Antigravity、Grok Build 和 Copilot CLI 共用 Agent Plugins 1.0 清单（`plugin/plugin.json`，其中 Codex 展示元数据位于 `extensions.com.openai`），Claude Code 使用 `plugin/.claude-plugin/plugin.json`。所有分发渠道交付同一份客户端插件包。保留仅显式调用 Skill 的策略及既有的 Codex 安装标识。
+
+在仓库测试套件中检查市场索引和插件清单。本地客户端安装检查覆盖 Codex、Claude Code 和 Antigravity；维护者可在目标客户端版本上核验 Grok Build 和 Copilot CLI。

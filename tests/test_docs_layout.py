@@ -45,11 +45,75 @@ class DocsLayoutTests(unittest.TestCase):
             self.assertEqual(set(repository_markdown(root)), {root / "README.md", root / "docs/新文档.md"})
 
     def test_project_level_docs_exist_for_human_facing_skill_docs(self) -> None:
-        required = ("README.md", "README.en.md", "CHANGELOG.md", "docs/README.md",
-                    "docs/test-cases.md", "tests/README.md")
-        for name in required:
-            with self.subTest(file=name):
-                self.assertTrue((REPO_ROOT / name).is_file())
+        bilingual_pairs = (
+            ("README.md", "README.en.md"),
+            ("CHANGELOG.md", "CHANGELOG.en.md"),
+            ("GLOSSARY.md", "GLOSSARY.en.md"),
+            ("docs/README.md", "docs/README.en.md"),
+            ("docs/test-cases.md", "docs/test-cases.en.md"),
+            ("docs/agents/domain.md", "docs/agents/domain.en.md"),
+            ("docs/agents/issue-tracker.md", "docs/agents/issue-tracker.en.md"),
+            ("docs/agents/triage-labels.md", "docs/agents/triage-labels.en.md"),
+            ("tests/README.md", "tests/README.en.md"),
+        )
+        for zh_name, en_name in bilingual_pairs:
+            zh_path = REPO_ROOT / zh_name
+            en_path = REPO_ROOT / en_name
+            with self.subTest(pair=(zh_name, en_name)):
+                self.assertTrue(zh_path.is_file(), zh_name)
+                self.assertTrue(en_path.is_file(), en_name)
+                self.assertIn(f"({en_path.name})", zh_path.read_text(encoding="utf-8"))
+                self.assertIn(f"({zh_path.name})", en_path.read_text(encoding="utf-8"))
+
+    def test_core_docs_links_ci_badge_and_renamed_images(self) -> None:
+        self.assertTrue((REPO_ROOT / ".github/workflows/ci.yml").is_file())
+        self.assertFalse((REPO_ROOT / ".github/workflows/tests.yml").exists())
+        for image in ("docs/images/usage-flow.png", "docs/images/output-artifacts.png"):
+            self.assertTrue((REPO_ROOT / image).is_file(), image)
+        for old_image in ("docs/images/使用过程.png", "docs/images/产物.png"):
+            self.assertFalse((REPO_ROOT / old_image).exists(), old_image)
+
+        expected_links = {
+            "README.md": (
+                "(docs/README.md)",
+                "(CHANGELOG.md)",
+                "actions/workflows/ci.yml/badge.svg",
+                "actions/workflows/ci.yml",
+                "(docs/images/usage-flow.png)",
+                "(docs/images/output-artifacts.png)",
+            ),
+            "README.en.md": (
+                "(docs/README.en.md)",
+                "(CHANGELOG.en.md)",
+                "actions/workflows/ci.yml/badge.svg",
+                "actions/workflows/ci.yml",
+                "(docs/images/usage-flow.png)",
+                "(docs/images/output-artifacts.png)",
+            ),
+            "docs/README.md": ("(../README.md)", "(../tests/README.md)", "(test-cases.md)", "(../GLOSSARY.md)"),
+            "docs/README.en.md": ("(../README.en.md)", "(../tests/README.en.md)", "(test-cases.en.md)", "(../GLOSSARY.en.md)"),
+            "docs/test-cases.md": ("(../tests/README.md)",),
+            "docs/test-cases.en.md": ("(../tests/README.en.md)",),
+            "tests/README.md": ("(../docs/README.md#本地开发)", "(../.github/workflows/ci.yml)", "(../docs/test-cases.md)"),
+            "tests/README.en.md": ("(../docs/README.en.md#local-development)", "(../.github/workflows/ci.yml)", "(../docs/test-cases.en.md)"),
+            "docs/agents/domain.md": ("(../../GLOSSARY.md)",),
+            "docs/agents/domain.en.md": ("(../../GLOSSARY.en.md)",),
+            "docs/agents/issue-tracker.md": ("(triage-labels.md)",),
+            "docs/agents/issue-tracker.en.md": ("(triage-labels.en.md)",),
+            "docs/agents/triage-labels.md": ("(issue-tracker.md)",),
+            "docs/agents/triage-labels.en.md": ("(issue-tracker.en.md)",),
+        }
+        for filename, snippets in expected_links.items():
+            text = (REPO_ROOT / filename).read_text(encoding="utf-8")
+            with self.subTest(file=filename):
+                for snippet in snippets:
+                    self.assertIn(snippet, text)
+
+        for filename in ("README.md", "README.en.md", "tests/README.md", "tests/README.en.md"):
+            text = (REPO_ROOT / filename).read_text(encoding="utf-8")
+            with self.subTest(no_stale_ci=filename):
+                self.assertNotIn("tests.yml", text)
+                self.assertNotIn("../README.md#本地开发", text)
 
     def test_installation_guides_use_public_marketplace(self) -> None:
         for removed in (".claude-plugin/marketplace.json", ".agents", ".grok-plugin", ".cursor-plugin", ".github/plugin"):

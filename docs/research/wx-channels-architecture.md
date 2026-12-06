@@ -1,5 +1,7 @@
 # `wx_channels_download` 实现原理
 
+[English](wx-channels-architecture.en.md)
+
 查阅日期：2026-09-29。本文记录上游 [`ltaoo/wx_channels_download`](https://github.com/ltaoo/wx_channels_download) 的两条获取路径，图中 Worker 属于上游方案。字段与错误见[解析实现调查](wx-channels-upstream.md)；非公开 Web 接口可能变化。
 
 ## 总览
@@ -40,4 +42,4 @@ flowchart LR
 
 ## 与本项目 Skill 的关系
 
-本项目当前在本机使用用户的元宝登录态调用元宝和视频号接口，解析后继续在本机处理媒体并成稿，见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)。此前通过服务器 Go 解析的方案保留在 `muzijin701/remote-resolver-legacy` 分支；2026-09-29 验收见[历史记录](../test-cases.md#record)。此前 Worker 无凭证 `401` 的定位保留在[实现调查](wx-channels-upstream.md)。
+本项目当前在本机使用用户的元宝登录态调用元宝和视频号接口，解析后继续在本机处理媒体并成稿，见 [ADR 0009](../adr/0009-local-resolution-with-yuanbao-login.md)。此前通过服务器 Go 解析的方案保留在 `muzijin701/remote-resolver-legacy` 分支；2026-09-29 验收见[历史记录](../test-cases.md#验收日志)。此前 Worker 无凭证 `401` 的定位保留在[实现调查](wx-channels-upstream.md)。

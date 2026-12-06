@@ -1,59 +1,61 @@
-# ADR 0009: Resolve share links locally with a per-user Yuanbao login
+# ADR 0009：基于单用户元宝登录在本机解析分享链接
 
-Status: Accepted and implemented (2026-11-30). Replaces the retired remote-resolver and server-side Yuanbao login decisions (previously ADRs 0003–0005, preserved in Git history).
+[English](0009-local-resolution-with-yuanbao-login.en.md)
 
-## Decision
+状态：已采纳并落地（2026-11-30）。取代已退役的远端解析服务与服务端元宝登录决策（原 ADR 0003–0005，保留在 Git 历史中）。
 
-Remove the resolver server and the client/server split. The plugin performs video resolution itself with the user's own Yuanbao login, as the [reference downloader](https://github.com/muzijin701/wechat-channels-downloader) already does: one Yuanbao request returns the playable URL, and one Channels request returns the media addresses and metadata. The maintainer-run default resolver, the self-deployed resolver, its access key and the `WX_VIDEO_ACCOUNT_RESOLVE_*` overrides are deleted, with no fallback. Existing installations of the old versions continue to use `muzijin701/remote-resolver-legacy` and whatever server the maintainer keeps running. The "client" qualifier on the Skill and plugin package is dropped, since nothing else exists to contrast it with.
+## 决策
 
-### Login state and validity
+移除解析服务器以及客户端/服务端拆分架构。插件直接使用用户自己的元宝登录态在本机完成视频号解析，与[参考下载器](https://github.com/muzijin701/wechat-channels-downloader)一致：一次元宝请求获取可播放地址，一次视频号请求获取媒体地址与元数据。维护者运营的默认解析服务、自部署解析服务、访问凭证及 `WX_VIDEO_ACCOUNT_RESOLVE_*` 覆盖项全部删除，不保留回退路径。旧版本既有安装继续使用 `muzijin701/remote-resolver-legacy` 以及维护者仍在运行的服务器。由于不再存在服务端与之对照，Skill 与插件包名称中的“客户端”限定词一并去掉。
 
-Before each resolution, check the saved Yuanbao login state with Yuanbao's user-info endpoint. A missing state, a 401 response or an anonymous identity starts a Yuanbao login; network and upstream errors never count as expiry and never discard the saved state. A valid state is reused with plain HTTP requests, so ordinary resolution launches no browser. Whether the state survives indefinitely without a page-driven refresh is unverified; if it expires early in practice, resolution may first refresh it with the saved browser session before asking for a scan.
+### 登录态与有效性
 
-Keep the state inside the Skill's private runtime directory so the package stays portable and clean: updating or removing the plugin discards it, and each Agent host with its own installation logs in separately. It is never written into note materials, `raw.json`, logs or Git. A non-blocking file lock allows one login at a time; a second session is told that a login is already in progress.
+每次解析前，先通过元宝用户信息接口检查已保存的元宝登录态。登录态缺失、返回 401 或为匿名身份时启动元宝登录；网络或上游错误绝不视作登录过期，也不清除已保存登录态。有效登录态通过纯 HTTP 请求复用，因此常规解析不启动浏览器。登录态在没有页面驱动刷新的情况下能否无限期存活尚未验证；若实践中提前过期，解析流程可在要求扫码前先尝试用已保存的浏览器会话刷新。
 
-### Login flow
+登录态保存在 Skill 的私有运行时目录内，以保持插件包便携且整洁：更新或卸载插件时会一并丢弃，每个拥有独立安装的 Agent 宿主各自登录。登录态绝不写入笔记材料、`raw.json`、日志或 Git。通过非阻塞文件锁确保同一时间只进行一次登录；第二个会话会收到已有登录正在进行的提示。
 
-Drive a Playwright-managed headless Chromium to Yuanbao's native WeChat login. The flow clicks Yuanbao's agreement and registration confirmations automatically and skips optional phone-binding steps. It shows no extra agreement notice and asks no question: the user's only action is scanning the QR code and confirming on the phone. As revised on 2026-11-30, retry up to three attempts on a recognized retryable login failure, including additional verification, with a fresh context and a new QR when needed; after exhaustion report a concise failure without exposing internal login details. Cancellation, an unknown page change and the three-minute scan timeout end the login; all failures leave any previous state untouched. Retrying cannot guarantee that an upstream security challenge will clear.
+### 登录流程
 
-An agent host usually returns a command's output only when the command ends. Resolution starts a background login worker and returns a distinct status as soon as the QR code exists. The agent presents the QR using the [host's display path](#first-run-experience-revision), waits for the result, and reruns resolution after success. Verify that the worker survives each host's tool-call cleanup.
+通过 Playwright 驱动无头 Chromium 打开元宝原生微信登录。流程自动点击元宝的协议与注册确认，并跳过可选的手机号绑定步骤。不展示额外协议提示也不向用户提问：用户唯一需要执行的操作是扫描二维码并在手机上确认。按 2026-11-30 的修订，遇到可识别的可重试登录失败（包括额外安全验证）时，最多重试三次，并在需要时使用全新上下文和新二维码；重试耗尽后报告简洁的失败信息，不暴露内部登录细节。用户取消、遇到未知页面变化或三分钟扫码超时均会终止登录；所有失败都保持先前登录态不变。重试不能保证上游安全挑战必然消除。
 
-### Login progress and completion
+Agent 宿主通常只在命令结束后才返回输出。解析流程会启动后台登录进程，并在二维码生成后立即返回特定状态。Agent 按[宿主的展示路径](#首次体验修订)展示二维码，等待结果，并在成功后重新执行解析。需验证后台进程在各宿主的单次工具调用清理机制下仍能存活。
 
-On Windows, briefly retry writes to login progress and to newly verified Yuanbao login state when a concurrent reader temporarily prevents the write. Keep the current login attempt, its QR code if available, and its original scan deadline.
+### 登录进度与完成处理
 
-If the process cannot replace the progress file at completion, it writes the result to a separate fallback file. The Agent resumes the original link after confirmed success. If the save is known to have failed, preserve the previously saved state and report the save failure. If the save outcome cannot be established, report that the login result could not be confirmed and let the user decide whether to retry.
+在 Windows 上，当并发读取方暂时阻塞写入时，对登录进度和新验证通过的元宝登录态写入执行短暂重试。保持当前登录尝试、已有二维码以及原始扫码截止时间不变。
 
-### Login identifiers and recovery
+若进程在完成阶段无法替换进度文件，则将结果写入单独的回退文件。Agent 在确认成功后继续处理原始链接。若已知保存失败，则保留先前保存的登录态并报告保存失败。若无法确认保存结果，则报告登录结果无法确认，交由用户决定是否重试。
 
-Starting a login returns its identifier. If a login is already in progress for the Skill, the start command returns the active login's identifier. The wait command requires an identifier and prompts for it when omitted. It follows the identified login through QR refreshes, automatic retries and completion. A later login has its own progress and result.
+### 登录标识与恢复
 
-Remove the QR code when the login ends. Keep the result locally for 10 minutes after completion so the Agent can query that login by its identifier. The result records success or failure and the error category when applicable. If a worker exits without reporting a result, the first command that detects its exit records an unknown result and starts the same retention window. Later queries return the stored result until it expires.
+启动登录会返回其元宝登录标识。若该 Skill 已有登录正在进行，启动命令返回当前活跃登录的标识。等待命令要求传入登录标识，缺省时提示提供。它会持续跟踪该标识对应的登录，覆盖二维码刷新、自动重试直至完成。后续新的登录拥有独立的进度与结果。
 
-If login state is temporarily inaccessible because of Windows file sharing, briefly retry reading it. A persistent read error or malformed saved state stops resolution, preserves the file and lets the user decide whether to sign in again. Validate cookie fields before sending a request. Report request failures without including library errors that can contain credentials.
+登录结束时删除二维码。完成后在本地保留结果 10 分钟，供 Agent 按登录标识查询。结果记录成功或失败，并在适用时记录错误类别。若后台进程未报告结果即退出，首个检测到其退出的命令记录未知结果并开启相同的保留窗口。后续查询在过期前返回已保存的结果。
 
-If the background process disappears and the result is unknown, the agent reports that the login result could not be confirmed. If the user chooses to retry, the agent starts a new login and presents its QR code.
+若因 Windows 文件共享导致登录态暂时无法读取，则短暂重试读取。持续读取错误或已保存登录态格式损坏会中止解析、保留原文件，并交由用户决定是否重新登录。发送请求前校验 Cookie 字段。报告请求失败时不得包含可能泄露凭据的底层库错误信息。
 
-### Browser
+若后台进程消失且结果未知，Agent 报告登录结果无法确认。若用户选择重试，Agent 启动新的登录并展示新的二维码。
 
-Obtain Playwright's Chromium on demand in the private runtime. Login uses outbound HTTPS and Playwright's pipe transport. On Windows, disable WebRTC peer connections inside the login context. The Yuanbao page otherwise opened an mDNS listener and triggered a firewall prompt even in Headless Shell. This lets existing installations keep their browser build. Verify first login on a clean desktop with default firewall settings. When Linux system libraries are missing, report what is missing.
+### 浏览器
 
-### Verification and release
+在私有运行时中按需获取 Playwright 的 Chromium。登录使用出站 HTTPS 和 Playwright 管道传输。在 Windows 上，在登录上下文中禁用 WebRTC 对等连接；否则元宝页面即便在 Headless Shell 中也会开启 mDNS 监听并触发防火墙弹窗。该做法允许既有安装保留原有浏览器构建。需在默认防火墙设置的干净桌面上验证首次登录。Linux 缺少系统依赖库时，报告缺失项。
 
-Test the login flow with a real Chromium against local fixture pages that imitate Yuanbao's login, and resolution with a mocked HTTP transport; see [ADR 0002](0002-test-strategy.md). A real WeChat scan stays a manual acceptance check. This is a breaking change released as `0.3.0`.
+### 验证与发布
 
-### First-run experience revision
+使用真实 Chromium 针对模拟元宝登录的本地夹具页面测试登录流程，使用模拟 HTTP 传输测试视频号解析；见 [ADR 0002](0002-test-strategy.md)。真实微信扫码仍保留为手动验收检查。本次为破坏性变更，随 `0.3.0` 发布。
 
-The agent uses the host's interface information to show the PNG in desktop chat or the character QR in a terminal. When the host does not identify the interface, the agent opens a user-visible local terminal if available. This terminal displays the current QR for the same login identifier, updates when the code refreshes, and closes when the login ends. If a visible local terminal is unavailable, the agent tries the PNG in the current conversation and reports if the code cannot be shown.
+### 首次体验修订
 
-The agent starts the login, waits for the result, and resumes the original link after success. The user scans the code and confirms on the phone. On Windows, the background worker continues after the start command returns and runs without a console window. Only the QR display fallback opens a visible terminal. Verify first login on a clean Windows installation with default firewall settings, where scanning and phone confirmation are the only user actions.
+Agent 根据宿主的界面信息，在桌面聊天中展示 PNG 二维码，或在终端中展示字符二维码。当宿主未标明界面形态时，若本机可用则打开用户可见的本地终端窗口；该终端展示同一登录标识对应的当前二维码，在二维码刷新时同步更新，并在登录结束后自动关闭。若无法打开本地可见终端，Agent 尝试在当前会话展示 PNG，无法展示时明确报告。
 
-## Considered Options
+Agent 负责启动登录、等待结果并在成功后继续处理原链接。用户只需扫码并在手机上确认。在 Windows 上，后台登录进程在启动命令返回后继续运行且不弹出控制台窗口；只有二维码展示回退路径会打开可见终端。需在默认防火墙设置的干净 Windows 系统上验证首次登录，确保扫码与手机确认是唯一需要用户执行的操作。
 
-- **Maintainer-hosted default and self-deployed HTTP resolver (formerly ADR 0003)**: dropped because it introduced a shared quota, a plaintext public HTTP hop, a redistributed access key, and maintainer Cookie upkeep.
-- **Automated server-side QQ password login with QQ Mail notifications (formerly ADR 0004)**: dropped because cloud QQ logins triggered verification challenges and failed cloud acceptance.
-- **Manual SSH WeChat QR Cookie maintenance on a self-deployed Linux server (formerly ADR 0005)**: dropped once link resolution moved onto the user's machine with per-user Yuanbao login.
+## 曾考虑的方案
 
-## Trade-offs
+- **维护者托管的默认解析服务与自部署 HTTP 解析服务（原 ADR 0003）**：弃用，因为会引入共享配额、公网明文 HTTP 跳点、随包分发的访问密钥以及维护者的 Cookie 维护负担。
+- **服务端自动化 QQ 密码登录与 QQ 邮箱告警（原 ADR 0004）**：弃用，因为云端 QQ 登录触发额外验证且未通过云端验收。
+- **自部署 Linux 服务器上的 SSH 手动微信扫码 Cookie 维护（原 ADR 0005）**：当链接解析迁回用户本机并采用单用户元宝登录后弃用。
 
-Local resolution removes the shared quota, the public plaintext HTTP hop, the redistributed access key, and the maintainer's role in cookie upkeep. Users scan once per installation and again when login expires. Yuanbao interface changes require a plugin release. The first login and CI need a download of Chromium. Playwright documents support for Chromium on macOS 14 or later.
+## 权衡
+
+本机解析消除了共享配额、公网明文 HTTP 跳点、随包分发的访问密钥以及维护者的 Cookie 维护职责。用户只需在每个安装副本首次使用及登录过期时扫码。元宝接口变动需要发布新版插件。首次登录与 CI 需要下载 Chromium。Playwright 文档说明 Chromium 支持 macOS 14 及以上版本。

@@ -1,5 +1,2 @@
-server/*.patch text eol=lf whitespace=-space-before-tab,-trailing-space
-server/*.sh text eol=lf
-server/*.service text eol=lf
-server/*.timer text eol=lf
-plugin/skills/wx-video-account-notes/scripts/*.sh text eol=lf
+* text=auto eol=lf
+*.ps1 text eol=crlf

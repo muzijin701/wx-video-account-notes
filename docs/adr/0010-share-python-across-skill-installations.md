@@ -1,11 +1,13 @@
-# ADR 0010: Choose Python based on the uv source
+# ADR 0010：按 uv 来源选择 Python 解释器
 
-Status: Accepted and implemented.
+[English](0010-share-python-across-skill-installations.en.md)
 
-Accept compatible CPython 3.13 patch releases. When the launcher uses an existing uv from PATH, reuse a compatible interpreter already installed on the machine. If none is available, let uv install Python in its user-level storage.
+状态：已采纳并落地。
 
-When the launcher uses the Skill's private uv, use a compatible Python exclusively from that Skill's private runtime. Reuse a valid private interpreter or let uv download one into that runtime. Each Skill installation keeps its own virtual environment for locked dependencies.
+接受兼容的 CPython 3.13 修订版本。当启动脚本使用 PATH 上已有的 uv 时，优先复用本机已安装的兼容解释器；若本机没有可用版本，则由 uv 将 Python 安装到其用户级存储目录。
 
-This keeps the fallback self-contained while letting people who already use uv share their Python installation.
+当启动脚本使用 Skill 的私有 uv 时，仅使用该 Skill 私有运行时中的兼容 Python：优先复用有效的私有解释器，否则由 uv 下载一份到该私有运行时。每个 Skill 安装副本仍保留各自独立的虚拟环境以安装锁定依赖。
 
-[ADR 0001](0001-cross-platform-runtime.md) defines how the launcher obtains uv itself.
+这样既保持了私有回退路径的自包含性，又让已使用 uv 的用户能够在多个安装副本间共享 Python。
+
+启动脚本如何获取 uv 本身见 [ADR 0001](0001-cross-platform-runtime.md)。

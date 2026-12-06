@@ -2,7 +2,7 @@
 
 Download WeChat Channels videos or image posts from a share link, extract on-screen text (OCR) and speech (ASR), and turn them into a Markdown note.
 
-[简体中文](README.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
+[简体中文](README.md) · [![CI](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/ci.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/ci.yml)
 
 **Supported platforms:** Windows x64, Intel macOS x64 (macOS 14 or later), and Linux x64.
 
@@ -57,9 +57,9 @@ Each run saves a Markdown note, any downloaded video or images, and an offline v
 
 ### See it in action
 
-![Sending a WeChat Channels share link in Codex and generating a Markdown note](docs/images/使用过程.png)
+![Sending a WeChat Channels share link in Codex and generating a Markdown note](docs/images/usage-flow.png)
 
-![Locally saved video, Markdown notes, reference frames, and OCR/ASR note materials](docs/images/产物.png)
+![Locally saved video, Markdown notes, reference frames, and OCR/ASR note materials](docs/images/output-artifacts.png)
 
 In this example, OCR succeeded while ASR found no speech; the final note flags any missing or uncertain parts.
 
@@ -69,4 +69,4 @@ In this example, OCR succeeded while ASR found no speech; the final note flags a
 - The first run needs internet to set up dependencies on demand. Link resolution connects to Yuanbao and WeChat Channels; OCR and speech recognition run locally on your CPU with no external service setup required.
 - ARM64, GPU acceleration, and offline first-time setup are not supported. On Linux, install any missing Chromium system libraries when prompted.
 
-[Development and tests](docs/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Development and tests](docs/README.en.md) · [Changelog](CHANGELOG.en.md) · [MIT license](LICENSE)

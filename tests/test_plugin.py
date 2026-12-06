@@ -18,6 +18,9 @@ class PluginTests(unittest.TestCase):
         claude = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(claude["name"], manifest["name"])
         self.assertEqual(claude["version"], manifest["version"])
+        author = {"name": "muzijin701", "url": "https://github.com/muzijin701"}
+        self.assertEqual(manifest["author"], author)
+        self.assertEqual(claude["author"], author)
         for relative in (".cursor-plugin", ".grok-plugin", ".codex-plugin", "server", "docs", "tests",
                          "skills/wx-video-account-notes/runtime/resolver_config.json"):
             self.assertFalse((PLUGIN / relative).exists(), relative)

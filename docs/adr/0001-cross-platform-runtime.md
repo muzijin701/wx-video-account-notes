@@ -1,30 +1,32 @@
-# ADR 0001: Cross-platform runtime
+# ADR 0001：跨平台运行时
 
-Status: Accepted
+[English](0001-cross-platform-runtime.en.md)
 
-[ADR 0010](0010-share-python-across-skill-installations.md) revises interpreter provisioning and the supported Python versions for the Skill.
+状态：已采纳
 
-## Decision
+[ADR 0010](0010-share-python-across-skill-installations.md) 修订了 Skill 的解释器获取方式及受支持的 Python 版本。
 
-Python is the only canonical entry point for runtime business logic. The project supports Windows, macOS, and Linux x64, with runtime assets isolated under `.runtime/<os>-<arch>/`.
+## 决策
 
-Platform launchers remain thin: they handle first-run bootstrapping when Python or uv is not installed, identify the platform, acquire uv, and forward commands to Python. Windows keeps a PowerShell compatibility layer; macOS and Linux use POSIX `sh` launchers.
+Python 是运行时业务逻辑的唯一规范入口。项目支持 Windows、macOS 和 Linux x64，运行时资产按平台隔离在 `.runtime/<os>-<arch>/` 下。
 
-The first run downloads and verifies private Python, FFmpeg, and the model. The project does not reuse system Python or FFmpeg.
+各平台启动脚本保持精简：负责在未安装 Python 或 uv 时完成首次运行自举、识别平台、获取 uv，并将命令转发给 Python。Windows 保留 PowerShell 兼容层；macOS 和 Linux 使用 POSIX `sh` 启动脚本。
 
-### 2026-10-20 revision
+首次运行会下载并校验私有 Python、FFmpeg 和模型。项目不复用系统 Python 或 FFmpeg。
 
-For clients on all three supported platforms and the self-deployed Linux service, prefer a working, compatible uv on PATH. If uv is absent, incompatible, or broken, fall back to the existing project-private uv acquisition scheme, retaining its pinned version, platform-specific runtime layout, and SHA256 verification. Reuse a valid private copy before downloading it. Preserve system installations and unrelated runtime assets. This supersedes the mandatory private-uv choice above while retaining the existing fallback, avoiding a separate user-level installation scheme. Python, FFmpeg, and model isolation remain unchanged.
+### 2026-10-20 修订
 
-## Considered options
+对于三个受支持平台上的客户端以及自部署 Linux 服务，优先使用 PATH 上可用且兼容的 uv。若 uv 缺失、不兼容或损坏，则回退到既有的项目私有 uv 获取方案，保留其固定版本、分平台运行时目录布局和 SHA256 校验。下载前优先复用已有的有效私有副本。不改动系统安装和无关运行时资产。本修订取代上述强制使用私有 uv 的决定，同时保留既有回退路径，避免引入独立的用户级安装方案。Python、FFmpeg 和模型的隔离策略保持不变。
 
-- **Make Python directly runnable everywhere**: rejected because the first run may not have a Python interpreter.
-- **Keep PowerShell as the full orchestration layer**: rejected because it limits macOS/Linux and duplicates platform logic.
-- **Thin platform launchers plus a canonical Python entry point**: accepted because it balances zero-preinstalled-runtime setup with cross-platform support.
+## 曾考虑的方案
 
-## Consequences
+- **在所有平台直接运行 Python**：否决，因为首次运行时机器上可能没有 Python 解释器。
+- **保留 PowerShell 作为完整编排层**：否决，因为会限制 macOS/Linux 支持并导致平台逻辑重复。
+- **精简平台启动脚本加规范 Python 入口**：采纳，在免预装运行时体验与跨平台支持之间取得平衡。
 
-- `.ps1` files no longer contain business logic; they are Windows compatibility entry points.
-- The project must maintain per-platform uv and runtime asset manifests, SHA256 checks, and three-platform CI.
-- The old single-directory Windows `.runtime/` layout is not migrated; the new bootstrap flow recreates the platform-specific layout.
-- The support scope is Windows/macOS/Linux x64, CPython 3.13 as specified in [ADR 0010](0010-share-python-across-skill-installations.md), and CPU-only inference. The CI fixture uses Python 3.13.14.
+## 影响
+
+- `.ps1` 文件不再包含业务逻辑，仅作为 Windows 兼容入口。
+- 项目必须维护各平台的 uv 和运行时资产清单、SHA256 校验以及三平台 CI。
+- 旧的单目录 Windows `.runtime/` 布局不做迁移；新自举流程会重新创建分平台目录布局。
+- 支持范围为 Windows/macOS/Linux x64、[ADR 0010](0010-share-python-across-skill-installations.md) 规定的 CPython 3.13，以及纯 CPU 推理。CI 夹具使用 Python 3.13.14。

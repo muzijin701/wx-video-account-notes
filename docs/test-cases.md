@@ -1,50 +1,52 @@
-# Manual smoke test checklist
+# 手动冒烟测试清单
 
-These checks use real accounts, downloads and models. Offline tests are documented in [tests/README.md](../tests/README.md). Use a separate Skill installation and a test account; do not publish login state, QR codes or token-bearing responses.
+[English](test-cases.en.md)
 
-## Prerequisites
+本清单涉及真实账号、真实下载与真实模型。离线测试见 [tests/README.md](../tests/README.md)。请使用独立的 Skill 安装副本和测试账号；不要公开登录态、二维码或包含令牌的响应内容。
 
-- Windows x64, Intel macOS 14 or later, or Linux x64; network access to Yuanbao, WeChat Channels, GitHub Releases and Hugging Face.
-- Use a fresh Skill installation for first-run checks. Preserve existing runtimes and login state.
+## 前置条件
 
-## Cases
+- Windows x64、Intel macOS 14 及以上或 Linux x64；网络可访问元宝、微信视频号、GitHub Releases 和 Hugging Face。
+- 首次运行检查请使用全新的 Skill 安装副本，保留既有运行时和登录态。
 
-1. Run bootstrap and verification with a compatible uv already on PATH and with the Skill's private uv. Check the virtual environment's base interpreter and run bootstrap again to verify reuse. With a legacy private environment and an available shared interpreter, check that bootstrap updates the virtual environment to use the shared interpreter.
-2. Process a valid share link without a login state. Confirm Chromium is obtained on demand, the QR is visible, and scanning with WeChat leads to a successful login and resolution.
-3. Process another valid link with the saved state. Confirm it is reused without starting Chromium or showing a QR.
-4. In an isolated installation, test expired login, QR refresh, timeout, cancellation and additional verification. Confirm failure preserves the previous state and the agent displays a refreshed QR when needed.
-5. Check that network or upstream errors do not erase the saved state or trigger an unnecessary login. Confirm credentials are absent from output, logs, `raw.json` and note materials.
-6. Process video and image posts and check the media, OCR/ASR status, offline archive and final Markdown. Repeat with a custom output directory and a download failure.
-7. Repeat the login and processing flow on each supported platform and agent host; verify the background login survives between tool calls and the displayed QR is scannable. On Linux without browser libraries, verify that the error explains the required system dependencies.
-8. Check PNG in desktop chat and characters in a terminal. For a host with an unknown interface, verify that the local QR window follows a refresh and closes after login. Verify PNG fallback where the remote host cannot open a local window. In every case the agent runs the login commands.
-9. On a clean Windows desktop with default firewall settings, verify the first login produces neither a blank Python window nor a firewall permission prompt. Confirm that the login survives between tool calls and the agent resumes the original link after scanning.
+## 验收用例
 
-## Cross-platform acceptance (2026-11-30 – 2026-12-01)
+1. 分别在 PATH 已有兼容 uv 和仅用 Skill 私有 uv 的环境下运行自举和校验。检查虚拟环境的基础解释器，再次运行自举验证复用。在旧版私有环境且存在可用共享解释器时，确认自举会更新虚拟环境以改用共享解释器。
+2. 在无登录态的情况下处理有效分享链接。确认按需获取 Chromium、二维码可见，使用微信扫码后成功登录并完成解析。
+3. 使用已保存登录态处理另一个有效链接。确认复用登录态，不启动 Chromium 也不展示二维码。
+4. 在隔离安装中测试登录过期、二维码刷新、超时、取消和额外验证。确认失败时保留原有登录态，并在需要时由 Agent 展示刷新后的二维码。
+5. 检查网络或上游错误不会清除已保存登录态，也不会触发不必要的登录。确认输出、日志、`raw.json` 和笔记材料中不含凭据。
+6. 分别处理视频动态和图文动态，检查媒体文件、OCR/ASR 状态、离线归档和最终 Markdown 成稿。补充测试自定义输出目录和下载失败场景。
+7. 在各受支持平台和 Agent 宿主上重复登录与处理流程；确认后台登录可在多次工具调用之间存活且展示的二维码可正常扫描。在缺少浏览器依赖库的 Linux 环境下，确认报错会说明所需系统依赖。
+8. 检查桌面聊天中的 PNG 二维码与终端中的字符二维码。对界面未知的宿主，确认本地二维码窗口会随刷新更新并在登录后关闭；在无法打开本地窗口的远程宿主上确认会回退为 PNG。所有场景均由 Agent 执行登录命令。
+9. 在默认防火墙配置的干净 Windows 桌面上，确认首次登录既不弹出空白 Python 窗口，也不触发防火墙授权提示；确认登录可在工具调用之间存活，并在扫码完成后由 Agent 继续处理原链接。
 
-Windows x64, macOS Intel x64, and Linux x64 have all passed real manual acceptance. On Windows x64, a fresh isolated Skill copy completed bootstrap and downloaded its private Chromium on first login; Codex displayed the real WeChat QR, a phone scan produced `LOGIN_OK` in a separate wait command, and a subsequent real video share-link run reused the saved login without a running private Chromium, downloaded the video, and produced an offline archive and note materials reporting successful download, OCR and ASR. macOS Intel x64 and Linux x64 subsequently completed real manual acceptance as well. The generated final Markdown note quality, additional Agent hosts not explicitly listed here, and live login expiry / QR refresh remain unrecorded as separate cases. No login state or response contents were recorded here.
+## 跨平台验收（2026-11-30 – 2026-12-01）
 
-Codex's PowerShell tool reported a generic exit code 1 for a process that exited 20; the Skill therefore follows the printed login markers.
+Windows x64、macOS Intel x64 与 Linux x64 均已通过真实手动验收。在 Windows x64 上，全新隔离的 Skill 副本完成了自举并在首次登录时下载私有 Chromium；Codex 展示了真实微信二维码，手机扫码后在独立等待命令中返回 `LOGIN_OK`；随后一次真实视频分享链接运行在未启动私有 Chromium 的情况下复用了已保存登录态，完成视频下载，生成离线归档与笔记材料，且下载、OCR 和 ASR 均报告成功。macOS Intel x64 与 Linux x64 随后也完成了真实手动验收。最终 Markdown 笔记质量、此处未明列的其他 Agent 宿主，以及线上登录过期 / 二维码刷新尚未作为独立用例归档。本记录不包含任何登录态或响应内容。
 
-## Historical records
+Codex 的 PowerShell 工具会将退出码 20 的进程报告为通用退出码 1，因此 Skill 依据打印出的登录标记判断状态。
 
-The following records describe the retired remote-resolver design and are not instructions for the current version.
+## 历史记录
 
-## Record
+以下记录描述已退役的远端解析器设计，不再作为当前版本的操作说明。
 
-Record the date, platform, architecture, Python version, bootstrap result, HTTP/business status, pipeline result, artifact existence and a short error category. Do not commit downloaded runtime assets, user media, Yuanbao Cookies, full media URLs or sensitive logs. The shared access key in the public Skill is intentionally distributed and must not be treated as secret.
+## 验收日志
 
-2026-10-21 local delivery checks after scope confirmation: the locked Windows client suite passed 76 tests with one platform-specific skip; Windows server tests passed 23 with the Linux installer skipped. Local WSL Ubuntu passed all 23 server tests, including the isolated installer migration fixture. The existing locked browser runtime passed `BROWSER_SMOKE_OK` and an ephemeral-context isolation check with synthetic Cookie only; installer shell syntax and changed-document local links/anchors also passed. No new real login, scan, parsing with real Cookie, production operation, dependency installation or push was performed. The isolated real-scan record below is earlier evidence; ordinary SSH character-QR scanning, live expiry refresh, registration and production lifecycle remain unverified.
+记录日期、平台、架构、Python 版本、自举结果、HTTP/业务状态、主流程结果、产物存在性与简短错误类别。不要提交下载的运行时资产、用户媒体、元宝 Cookie、完整媒体 URL 或敏感日志。公开 Skill 中的共享访问密钥属有意分发内容，不应视作机密。
 
-2026-10-21 manual WeChat maintenance: the isolated Aliyun Linux x64 runtime passed all 23 current server tests, shell syntax validation and `BROWSER_SMOKE_OK`. A real SSH PTY run displayed agreement links and the terminal QR; the maintainer explicitly agreed and scanned the auxiliary image. Full Go parsing and private atomic Cookie publication returned `COOKIE_UPDATED`, then a second run with browser acquisition prohibited returned `COOKIE_REUSED`. Temporary Cookie and runtime were removed. A subsequent anonymous live-page check passed the current WeChat entry and protocol-link checks without login. Ordinary SSH character-QR phone scanning, live expiry refresh, new-account registration and production systemd lifecycle remain unverified. Historical password/mail records below describe removed functionality.
+2026-10-21 确认范围后的本地交付检查：锁定 Windows 客户端套件通过 76 项测试（1 项平台相关跳过）；Windows 服务端测试通过 23 项（跳过 Linux 安装器）。本地 WSL Ubuntu 通过全部 23 项服务端测试，包括隔离的安装器迁移夹具。既有锁定浏览器运行时通过 `BROWSER_SMOKE_OK` 及仅用合成 Cookie 的临时上下文隔离检查；安装器 shell 语法与改动文档的本地链接/锚点检查均通过。本次未执行新的真实登录、扫码、真实 Cookie 解析、生产运维、依赖安装或推送。下文的隔离实扫记录为更早证据；普通 SSH 字符二维码扫码、实时过期刷新、新账号注册与生产 systemd 生命周期仍未验证。
 
-2026-09-29 acceptance: Windows x64, Python 3.13.14. The maintainer's machine received HTTP 200 / `OK` from the public resolver and completed the video pipeline: media, `note_materials.json`, OCR, ASR, and final Markdown present. Runtime verification passed with previously installed local FFmpeg and a model whose SHA-256 matched the manifest. A clean download of the newly pinned FFmpeg archive was not completed on this network. ASR produced low-quality text for this sample; the final note marks it as unreliable.
+2026-10-21 手动微信维护：隔离的阿里云 Linux x64 运行时通过全部 23 项当前服务端测试、shell 语法检查与 `BROWSER_SMOKE_OK`。真实 SSH PTY 运行展示了协议链接与终端二维码；维护者明确同意并扫描了辅助图片。完整 Go 解析与私有原子 Cookie 发布返回 `COOKIE_UPDATED`，随后在禁止获取浏览器的第二次运行中返回 `COOKIE_REUSED`。临时 Cookie 与运行时已清除。随后一次匿名实页检查在未登录状态下通过了当前微信入口与协议链接检查。普通 SSH 字符二维码手机扫码、实时过期刷新、新账号注册与生产 systemd 生命周期仍未验证。下方历史密码/邮件记录描述已移除的功能。
 
-2026-10-20 QQ login experiment: Windows x64, headed Chromium/Playwright, existing Linux resolver via WSL. Password login and session reuse after browser restart both passed real parsing (`PARSE_OK`, exit 0); Yuanbao's parse API returned HTTP 200 / code 0. This covers resolver feasibility only, not another full Skill acceptance run. Details and unverified cases are in the [experiment record](research/yuanbao-qq-login.md).
+2026-09-29 验收：Windows x64，Python 3.13.14。维护者机器从公共解析器收到 HTTP 200 / `OK` 并完成视频全流程：媒体、`note_materials.json`、OCR、ASR 与最终 Markdown 均已生成。运行时校验使用本地既有 FFmpeg 和 SHA-256 匹配清单的模型通过。在该网络下未完成新固定版本 FFmpeg 压缩包的全新下载。该样本的 ASR 文本质量较低，最终笔记已标出不可靠项。
 
-2026-10-20 integrated headless checks: Windows x64 and WSL Ubuntu 26.04 x64, private Python 3.13.14, locked Playwright 1.64.0/Chromium. Fresh QQ password login and real Go parsing passed on both platforms; Windows profile reuse passed without another password attempt. One authorized self-addressed QQ Mail test was confirmed in Sent and received by the user. Offline regressions cover pause/resume, failure preservation, notification deduplication, and send confirmation fallback. Linux credential-free browser smoke passed locally and subsequently in GitHub Actions (see the later records below). No production deployment, remote systemd lifecycle, or new media/OCR/ASR acceptance was performed.
+2026-10-20 QQ 登录实验：Windows x64、有头 Chromium/Playwright，经 WSL 使用既有 Linux 解析器。密码登录与浏览器重启后的会话复用均通过真实解析（`PARSE_OK`，退出码 0）；元宝解析接口返回 HTTP 200 / code 0。此记录仅覆盖解析器可行性，并非另一次完整 Skill 验收。详情与未验证用例见[实验记录](research/yuanbao-qq-login.md)。
 
-2026-10-20 Alibaba Cloud follow-up: after the user requested stopping local WSL tests, isolated SSH checks on Ubuntu 24.04 x64 passed 20 server regressions, two applicable uv checks, Chromium smoke, and remote parsing using an existing Cookie through stdin. Fresh Yuanbao and QQ Mail web login did not complete; a bounded Yuanbao diagnostic ended with `QQ_LOGIN_FAILED_OR_VERIFICATION_REQUIRED` without a confirmed visible challenge or password-error message. No further password retries or mail sends were performed, and temporary remote login state was removed. Cloud automatic-login acceptance is not passed; production configuration and services were not changed.
+2026-10-20 集成无头检查：Windows x64 与 WSL Ubuntu 26.04 x64，私有 Python 3.13.14，锁定 Playwright 1.64.0 / Chromium。全新 QQ 密码登录与真实 Go 解析在双平台均通过；Windows 资料复用在未再次提交密码的情况下通过。一次授权的自发自收 QQ 邮箱测试已在已发送与收件箱确认收到。离线回归覆盖暂停/恢复、失败保留、通知去重与发送确认回退。Linux 无凭据浏览器冒烟检查在本地及随后的 GitHub Actions 中通过（见下文记录）。未执行生产部署、远端 systemd 生命周期或新的媒体/OCR/ASR 验收。
 
-2026-10-20 manual reproduction preparation: three-platform unit tests and credential-free Chromium smoke passed in [Actions](https://github.com/muzijin701/wx-video-account-notes/actions/runs/39425331428). The user's isolated server checkout at `b0e8eac` passed 20 server tests and `BROWSER_SMOKE_OK`; these commands did not attempt either QQ login. Added `server/check_login.py` for the next manual real-login checks, with offline regressions for profile cleanup, no mail sending, Cookie checking without publication, and sanitized failures. No additional real login or mail delivery was performed while adding this entry point.
+2026-10-20 阿里云跟进：用户要求停止本地 WSL 测试后，在 Ubuntu 24.04 x64 上执行的隔离 SSH 检查通过了 20 项服务端回归、两项适用的 uv 检查、Chromium 冒烟测试以及经 stdin 传入既有 Cookie 的远端解析。全新元宝与 QQ 邮箱网页登录未完成；一次有界元宝诊断以 `QQ_LOGIN_FAILED_OR_VERIFICATION_REQUIRED` 结束，未观察到明确的可见验证挑战或密码错误提示。未继续重试密码或发送邮件，并已清理远端临时登录态。云端自动登录验收未通过；生产配置与服务未变更。
 
-2026-10-20 user manual reproduction: the independent checker introduced at `effab68` passed [three-platform unit tests, 23 Linux server tests and Chromium smoke in Actions](https://github.com/muzijin701/wx-video-account-notes/actions/runs/39428490824). On the user's server, Yuanbao printed `YUANBAO_CHECK_STARTED`, `YUANBAO_PASSWORD_ATTEMPT`, then `QQ_LOGIN_FAILED_OR_VERIFICATION_REQUIRED`; QQ Mail printed `MAIL_CHECK_STARTED`, then `MAIL_LOGIN_FAILED`. Both real-login checks failed, without deployment or mail sending. The password-attempt marker runs before filling credentials, and neither final error identifies a confirmed root cause. Detailed sanitized stage/page diagnostics are not implemented yet; the next thread should investigate the [handoff](research/yuanbao-qq-login.md#用户手动复现与排查交接2026-10-20) before another bounded login attempt. Do not use WSL, repeatedly submit passwords, deploy services, or send another test email as part of this handoff.
+2026-10-20 手动复现准备：三平台单元测试与无凭据 Chromium 冒烟测试在 [Actions](https://github.com/muzijin701/wx-video-account-notes/actions/runs/39425331428) 通过。用户在 `b0e8eac` 的隔离服务端检出通过了 20 项服务端测试与 `BROWSER_SMOKE_OK`；这些命令未尝试任何 QQ 登录。新增 `server/check_login.py` 用于下一次手动实登检查，配套离线回归覆盖资料清理、不发邮件、仅校验不发布 Cookie 以及脱敏报错。新增该入口时未额外执行真实登录或邮件投递。
+
+2026-10-20 用户手动复现：`effab68` 引入的独立检查器在 Actions 中通过了[三平台单元测试、23 项 Linux 服务端测试与 Chromium 冒烟测试](https://github.com/muzijin701/wx-video-account-notes/actions/runs/39428490824)。在用户服务器上，元宝输出 `YUANBAO_CHECK_STARTED`、`YUANBAO_PASSWORD_ATTEMPT`，随后输出 `QQ_LOGIN_FAILED_OR_VERIFICATION_REQUIRED`；QQ 邮箱输出 `MAIL_CHECK_STARTED`，随后输出 `MAIL_LOGIN_FAILED`。两项实登检查均失败，未触发部署或邮件发送。密码尝试标记先于填入凭据输出，两处最终错误均未定位到确切根因。细粒度的脱敏阶段/页面诊断尚未实现；后续线程在再次发起有界登录尝试前应先查阅[交接记录](research/yuanbao-qq-login.md#用户手动复现与排查交接2026-10-20)。本次交接过程中不要使用 WSL、反复提交密码、部署服务或再次发送测试邮件。

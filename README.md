@@ -2,7 +2,7 @@
 
 根据微信视频号分享链接，下载视频或图文，提取画面文字（OCR）与语音字幕（ASR），由 Agent 整理为 Markdown 笔记。
 
-[English README](README.en.md) · [![Tests](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/tests.yml)
+[English README](README.en.md) · [![CI](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/ci.yml/badge.svg)](https://github.com/muzijin701/wx-video-account-notes/actions/workflows/ci.yml)
 
 **支持系统：** Windows x64、Intel macOS x64（macOS 14 及以上）、Linux x64。
 
@@ -57,9 +57,9 @@ https://weixin.qq.com/sph/your_share_id_here
 
 ### 使用效果
 
-![在 Codex 中发送视频号分享链接并生成 Markdown 笔记](docs/images/使用过程.png)
+![在 Codex 中发送视频号分享链接并生成 Markdown 笔记](docs/images/usage-flow.png)
 
-![本地保存的视频、Markdown 笔记、参考帧与 OCR/ASR 笔记材料](docs/images/产物.png)
+![本地保存的视频、Markdown 笔记、参考帧与 OCR/ASR 笔记材料](docs/images/output-artifacts.png)
 
 示例中画面文字识别（OCR）成功，语音转写（ASR）未识别出文字；最终笔记会自动标出失败或不确定项。
 

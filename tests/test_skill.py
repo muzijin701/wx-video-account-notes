@@ -17,6 +17,7 @@ class SkillTests(unittest.TestCase):
         self.assertNotIn("resolver_config.json", skill_text)
         self.assertNotIn("WX_VIDEO_ACCOUNT_RESOLVE_API", skill_text)
         metadata = (skill / "agents/openai.yaml").read_text(encoding="utf-8")
+        self.assertRegex(metadata, r'(?m)^  default_prompt: "[^"\n]*\$wx-video-account-notes[^"\n]*"$')
         self.assertIn("allow_implicit_invocation: false", metadata)
         self.assertFalse((skill / "runtime/tests").exists())
         self.assertFalse((skill / "tests").exists())

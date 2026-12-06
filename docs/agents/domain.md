@@ -1,5 +1,17 @@
-# Domain documentation
+# 领域文档
 
-- Use [GLOSSARY.md](../../GLOSSARY.md) terms in issues, designs, code, and tests; respect avoided synonyms. Record real terminology gaps through domain modeling.
-- If glossary or ADR files are absent, proceed without placeholders; create them only for a resolved term or decision.
-- If work conflicts with an [ADR](../adr/), identify it and explain why to reopen the decision before overriding it.
+[English](domain.en.md)
+
+本页适用于 `muzijin701/wx-video-account-notes`。
+
+## 术语
+
+- 阅读代码或编写议题、设计、实现与测试前，先查阅[领域术语](../../GLOSSARY.md)。
+- 使用术语表中的标准名称，留意标为应避免的近义词。
+- 发现概念缺口时，先厘清术语的含义、边界和关系，再同步术语表的中英文版本。
+
+## 架构决策
+
+- 修改实现前，阅读[架构决策记录](../adr/)中与当前任务相关的条目。
+- 若方案与已接受的决策冲突，指出对应记录，并说明重新审议的理由。
+- 有明确结论后再记录新术语或决策。遇到缺失文件时可继续工作，等结论确定后再补齐。

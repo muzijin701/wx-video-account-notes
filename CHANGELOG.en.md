@@ -2,9 +2,9 @@
 
 [简体中文](CHANGELOG.md)
 
-## [Unreleased]
+## v0.3.1 (2026-12-06)
 
-- Fix the development link in the test guide, rename the README screenshots, and complete the bilingual core documentation.
+- Fix the development link in the test guide, rename the README screenshots, and complete the bilingual core and historical documentation.
 - Standardize the plugin author fields and add a default prompt for explicit Skill invocation.
 - Standardize repository line endings, rename the CI workflow, add read-only permissions and concurrency controls, and generate bilingual release notes from the changelogs.
 
